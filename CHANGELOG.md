@@ -4,7 +4,7 @@ All notable changes to FrameRelay (`frame-relay`) follow [Keep a Changelog](http
 
 ## [Unreleased]
 
-### Task 7 — UI Media: Live Preview & Quick Editor (#3) + Gallery, Cache Manager & Trash (#4)
+### Task 7 — UI Media: Live Preview & Quick Editor (#3) + Gallery, Cache Manager & Trash (#4) (`594e62a`)
 - Added shared `EditRecipeClipboard.kt` (`core/edit/`), targeted atomic culling/pinning queries in `PhotoDao.kt` (zero Room schema changes), and safety-locked `deleteLocalKeepThumbSafe` / `setPinnedSafe` (500-ID chunking, zero Drive deletes) in `EventStorageManager.kt`.
 - Implemented Screen #3 (`feature/preview/`: `LivePreviewViewModel`, `LivePreviewScreen`) replacing the Task 6 stub: pinch/double-tap zoom viewfinder canvas, monospace EXIF strip, non-blocking horizontal Unreviewed Filmstrip + `Auto-Advance` toggle, Quick Culling bar (`Star`, `Reject & Cancel Queue`, `Push TV`, `Upload Now`), Quick Editor `ModalBottomSheet` (`.xmp`, `.cube` 3D LUT + intensity, all 10 tone sliders, 5 crop ratios, Copy/Paste/Reset Edit), `#FFFFFF`/`#09090B` QR card with Offline/Preparing/Ready states, and 3-theme `@Preview`s.
 - Implemented Screen #4 (`feature/gallery/`: `GalleryViewModel`, `GalleryScreen`) replacing the Task 6 stub: Event Switcher + `Lock Event`, 4-segment storage bar + Trash pill, search/5 filters/5 sorts + `Retry All Failed`, `captureDateKey` date-grouped 3-col Coil 3 `LazyVerticalGrid` with 1-tap `Pilih Tanggal`, 3 Smart Selection Pills, real-time MB Multi-Select dock (`Keep/Pin`, `Paste Edit`, `Hapus Lokal`, `Ke Sampah`, `Retry`) with Safety Lock & Drive-safe dialogs, 24h Trash Drawer `ModalBottomSheet`, and 3-theme `@Preview`s.
