@@ -28,6 +28,12 @@ data class CleanUploadedResult(
     val freedBytes: Long,
 )
 
+data class LocalDeleteResult(
+    val convertedToThumbOnlyIds: List<Long>,
+    val skippedProtectedIds: List<Long>,
+    val freedBytes: Long,
+)
+
 /**
  * Manages the 4-state local cache/trash lifecycle (`LOCAL_FULL`, `KEPT_PINNED`, `THUMB_ONLY`, `LOCAL_TRASH`).
  *
@@ -73,7 +79,7 @@ class EventStorageManager(
     ): TrashMoveResult {
         if (photoIds.isEmpty()) return TrashMoveResult(emptyList(), emptyList())
 
-        val photos = photoDao.getByIds(photoIds)
+        val photos = fetchPhotosByIdsChunked(photoIds)
         val lockCache = mutableMapOf<Long, Boolean>()
         val eligibleIds = mutableListOf<Long>()
         val skippedIds = mutableListOf<Long>()
@@ -94,9 +100,77 @@ class EventStorageManager(
         }
 
         if (eligibleIds.isNotEmpty()) {
-            photoDao.moveToTrash(eligibleIds, nowMillis)
+            for (chunk in eligibleIds.chunked(SQLITE_BIND_CHUNK_SIZE)) {
+                photoDao.moveToTrash(chunk, nowMillis)
+            }
         }
         return TrashMoveResult(movedIds = eligibleIds, skippedIds = skippedIds)
+    }
+
+    /**
+     * Deletes local full-resolution JPGs for eligible `UPLOADED` + `LOCAL_FULL` photos in unlocked events,
+     * converting them to `THUMB_ONLY` while preserving `thumbPath` & `driveFileUrl`.
+     * Strictly protects `KEPT_PINNED`, `THUMB_ONLY`, `LOCAL_TRASH`, `PENDING`, `UPLOADING`, `FAILED`,
+     * `UNREVIEWED`, `REJECTED`, and locked events. Never touches Google Drive.
+     */
+    suspend fun deleteLocalKeepThumbSafe(photoIds: List<Long>): LocalDeleteResult {
+        if (photoIds.isEmpty()) return LocalDeleteResult(emptyList(), emptyList(), 0L)
+
+        val photos = fetchPhotosByIdsChunked(photoIds)
+        val lockCache = mutableMapOf<Long, Boolean>()
+        val convertedIds = mutableListOf<Long>()
+        val skippedIds = mutableListOf<Long>()
+        var freedBytes = 0L
+
+        for (photo in photos) {
+            val isEventLocked = lockCache.getOrPut(photo.eventId) {
+                eventDao.getById(photo.eventId)?.isLocked == true
+            }
+            val isProtected = isEventLocked ||
+                photo.localState != LocalStorageState.LOCAL_FULL ||
+                photo.uploadStatus != UploadStatus.UPLOADED
+
+            if (isProtected) {
+                skippedIds += photo.id
+            } else {
+                val fullDeleted = deleteFileOnIo(photo.localFullPath)
+                if (fullDeleted) {
+                    freedBytes += photo.fullFileSizeBytes
+                }
+                photoDao.convertToThumbOnly(photo.id)
+                convertedIds += photo.id
+            }
+        }
+
+        return LocalDeleteResult(
+            convertedToThumbOnlyIds = convertedIds,
+            skippedProtectedIds = skippedIds,
+            freedBytes = freedBytes,
+        )
+    }
+
+    /**
+     * Toggles `KEPT_PINNED` <-> `LOCAL_FULL` for eligible photos (ignores `THUMB_ONLY` and `LOCAL_TRASH`).
+     * Chunks SQLite `IN` binds by 500 to stay safely below SQLite parameter limits.
+     */
+    suspend fun setPinnedSafe(photoIds: List<Long>, pinned: Boolean): List<Long> {
+        if (photoIds.isEmpty()) return emptyList()
+
+        val photos = fetchPhotosByIdsChunked(photoIds)
+        val eligibleIds = photos
+            .filter {
+                it.localState == LocalStorageState.LOCAL_FULL ||
+                    it.localState == LocalStorageState.KEPT_PINNED
+            }
+            .map { it.id }
+
+        if (eligibleIds.isEmpty()) return emptyList()
+
+        val targetState = if (pinned) LocalStorageState.KEPT_PINNED else LocalStorageState.LOCAL_FULL
+        for (chunk in eligibleIds.chunked(SQLITE_BIND_CHUNK_SIZE)) {
+            photoDao.updatePinnedStateBatch(chunk, targetState)
+        }
+        return eligibleIds
     }
 
     /**
@@ -104,7 +178,11 @@ class EventStorageManager(
      */
     suspend fun restoreFromTrash(photoIds: List<Long>): Int {
         if (photoIds.isEmpty()) return 0
-        return photoDao.restoreFromTrash(photoIds)
+        var totalRestored = 0
+        for (chunk in photoIds.distinct().chunked(SQLITE_BIND_CHUNK_SIZE)) {
+            totalRestored += photoDao.restoreFromTrash(chunk)
+        }
+        return totalRestored
     }
 
     /**
@@ -254,6 +332,19 @@ class EventStorageManager(
         )
     }
 
+    private suspend fun fetchPhotosByIdsChunked(photoIds: List<Long>): List<PhotoItemEntity> {
+        val distinct = photoIds.distinct()
+        if (distinct.isEmpty()) return emptyList()
+        if (distinct.size <= SQLITE_BIND_CHUNK_SIZE) {
+            return photoDao.getByIds(distinct)
+        }
+        val result = ArrayList<PhotoItemEntity>(distinct.size)
+        for (chunk in distinct.chunked(SQLITE_BIND_CHUNK_SIZE)) {
+            result.addAll(photoDao.getByIds(chunk))
+        }
+        return result
+    }
+
     private suspend fun deleteFileOnIo(path: String?): Boolean {
         if (path == null) return false
         return withContext(ioDispatcher) { deletePhysicalFile(path) }
@@ -262,6 +353,7 @@ class EventStorageManager(
     companion object {
         const val TRASH_RETENTION_MILLIS: Long = 24L * 60L * 60L * 1000L
         const val DEFAULT_KEEP_LAST_N: Int = 50
+        const val SQLITE_BIND_CHUNK_SIZE: Int = 500
 
         val ACTIVE_UPLOAD_STATUSES: Set<UploadStatus> = setOf(
             UploadStatus.PENDING,

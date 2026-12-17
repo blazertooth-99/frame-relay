@@ -308,6 +308,55 @@ interface PhotoDao {
     @Query("UPDATE photos SET editRecipeJson = :editRecipeJson WHERE id IN (:photoIds)")
     suspend fun updateEditRecipeBatch(photoIds: List<Long>, editRecipeJson: String?): Int
 
+    // Targeted atomic Live Preview & Gallery mutations
+    @Query("UPDATE photos SET isStarred = :isStarred WHERE id = :photoId")
+    suspend fun updateStarred(photoId: Long, isStarred: Boolean): Int
+
+    @Query(
+        """
+        UPDATE photos
+        SET uploadStatus = 'PENDING', lastError = NULL
+        WHERE id = :photoId
+          AND uploadStatus IN ('UNREVIEWED', 'FAILED', 'REJECTED')
+          AND localState NOT IN ('LOCAL_TRASH', 'THUMB_ONLY')
+        """,
+    )
+    suspend fun enqueueForUpload(photoId: Long): Int
+
+    @Query(
+        """
+        UPDATE photos
+        SET uploadStatus = 'PENDING', lastError = NULL
+        WHERE id IN (:photoIds)
+          AND uploadStatus IN ('UNREVIEWED', 'FAILED', 'REJECTED')
+          AND localState NOT IN ('LOCAL_TRASH', 'THUMB_ONLY')
+        """,
+    )
+    suspend fun enqueueBatchForUpload(photoIds: List<Long>): Int
+
+    @Query(
+        """
+        UPDATE photos
+        SET uploadStatus = CASE WHEN uploadStatus = 'UPLOADED' THEN 'UPLOADED' ELSE 'REJECTED' END,
+            localState = 'LOCAL_TRASH',
+            trashedAtMillis = :trashedAtMillis
+        WHERE id = :photoId
+          AND uploadStatus != 'UPLOADING'
+          AND localState = 'LOCAL_FULL'
+        """,
+    )
+    suspend fun rejectAndMoveToTrash(photoId: Long, trashedAtMillis: Long): Int
+
+    @Query(
+        """
+        UPDATE photos
+        SET localState = :localState, trashedAtMillis = NULL
+        WHERE id IN (:photoIds)
+          AND localState IN ('LOCAL_FULL', 'KEPT_PINNED')
+        """,
+    )
+    suspend fun updatePinnedStateBatch(photoIds: List<Long>, localState: LocalStorageState): Int
+
     @Query(
         """
         SELECT * FROM photos

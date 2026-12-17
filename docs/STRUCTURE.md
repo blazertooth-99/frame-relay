@@ -50,11 +50,18 @@ frame-relay/
         │       │   ├── dashboard/
         │       │   │   ├── DashboardViewModel.kt   # 3-way Upload switch, 3-slot FIFO queue, Event Folder, Display & Recovery
         │       │   │   └── DashboardScreen.kt      # Screen #2 Dashboard Command Center + Folder/QR modals + 3-theme @Previews
+        │       │   ├── preview/
+        │       │   │   ├── LivePreviewViewModel.kt # Non-blocking Filmstrip, Quick Culling, Quick Editor & Offline/Drive QR state
+        │       │   │   └── LivePreviewScreen.kt    # Screen #3 Live Preview, Zoom Canvas, Filmstrip, Quick Editor & 3-theme @Previews
+        │       │   ├── gallery/
+        │       │   │   ├── GalleryViewModel.kt     # Date grouping, Select-by-Date, Smart Pills, Safety Lock & 24h Trash state
+        │       │   │   └── GalleryScreen.kt        # Screen #4 Date-Grouped Coil 3 Grid, Multi-Select Bar, Trash Sheet & @Previews
         │       │   └── settings/
         │       │       ├── SettingsViewModel.kt    # 3-theme, Export/Watermark, SAF Preset Manager, Display & DB Reset guard
         │       │       └── SettingsScreen.kt       # Screen #5 Settings & Field Setup + SAF pickers + 3-theme @Previews
         │       └── core/
         │           ├── edit/
+        │           │   ├── EditRecipeClipboard.kt      # App-scoped StateFlow<EditRecipe?> clipboard shared by Screen #3 & #4
         │           │   ├── EditRecipeModels.kt         # CropAspectRatio, NormalizedCropRect, XmpToneParams & EditRecipe
         │           │   ├── EditRecipeCodec.kt          # Pure-JVM RFC 8259 EditRecipe/XmpToneParams JSON codec (strict \uXXXX)
         │           │   ├── XmpBasicParser.kt           # XXE-safe Lightroom/ACR .xmp parser (crs-scoped, top-level rdf:Description)
@@ -116,6 +123,10 @@ frame-relay/
             │   │   └── LoginViewModelTest.kt           # Offline Tether, USB preflight states, Google Sign-In & permission actions
             │   ├── dashboard/
             │   │   └── DashboardViewModelTest.kt       # 3-way upload switch, 3-slot FIFO cap, 4 recovery banners, Drive folder & WS
+            │   ├── preview/
+            │   │   └── LivePreviewViewModelTest.kt     # Auto-Advance filmstrip, Culling/Safety Locks, Upload Now resume, Edit & QR
+            │   ├── gallery/
+            │   │   └── GalleryViewModelTest.kt         # Date grouping, Select-by-Date, Smart Pills, Safety Lock, THUMB_ONLY & Trash
             │   └── settings/
             │       └── SettingsViewModelTest.kt        # 3-theme, export/watermark, real EditPresetManager import/delete & DB reset guard
             └── core/

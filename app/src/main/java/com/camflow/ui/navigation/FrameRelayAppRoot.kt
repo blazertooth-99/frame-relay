@@ -1,7 +1,6 @@
 package com.camflow.ui.navigation
 
 import android.app.Activity
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -16,11 +15,9 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -43,19 +40,20 @@ import androidx.navigation.compose.rememberNavController
 import com.camflow.CamFlowApp
 import com.camflow.core.data.prefs.AppSettings
 import com.camflow.core.data.prefs.DisplayMode
-import com.camflow.core.theme.CamFlowMonoStyles
 import com.camflow.core.theme.CamFlowTheme
 import com.camflow.core.theme.CamFlowThemeTokens
 import com.camflow.core.theme.CamFlowTypography
 import com.camflow.core.upload.DriveAuthState
 import com.camflow.feature.dashboard.DashboardScreen
 import com.camflow.feature.dashboard.DashboardViewModel
+import com.camflow.feature.gallery.GalleryScreen
+import com.camflow.feature.gallery.GalleryViewModel
 import com.camflow.feature.login.LoginScreen
 import com.camflow.feature.login.LoginViewModel
+import com.camflow.feature.preview.LivePreviewScreen
+import com.camflow.feature.preview.LivePreviewViewModel
 import com.camflow.feature.settings.SettingsScreen
 import com.camflow.feature.settings.SettingsViewModel
-import com.camflow.ui.components.BadgeVariant
-import com.camflow.ui.components.StatusBadge
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
@@ -74,6 +72,7 @@ fun FrameRelayAppRoot(
     val currentRoute = navBackStackEntry?.destination?.route
 
     var autoStartAttempted by remember { mutableStateOf(false) }
+    var pendingPreviewPhotoId by remember { mutableStateOf<Long?>(null) }
 
     // Collect persisted DataStore settings directly (never applying synthetic default initialValue)
     // and run one-shot 24h trash auto-purge when enabled.
@@ -216,11 +215,54 @@ fun FrameRelayAppRoot(
                 }
 
                 composable(FrameRelayDestination.Preview.route) {
-                    PreviewStubScreen()
+                    val livePreviewViewModel: LivePreviewViewModel = viewModel(
+                        factory = LivePreviewViewModel.factory(
+                            settingsDataStore = app.settingsDataStore,
+                            eventDao = app.database.eventDao(),
+                            photoDao = app.database.photoDao(),
+                            editPresetManager = app.editPresetManager,
+                            quickEditProcessor = app.quickEditProcessor,
+                            editRecipeClipboard = app.editRecipeClipboard,
+                            displayBroadcaster = app.displayBroadcaster,
+                            uploadCoordinator = app.uploadCoordinator,
+                            driveAuthManager = app.driveAuthManager,
+                            deviceTelemetryMonitor = app.deviceTelemetryMonitor,
+                        ),
+                    )
+                    LivePreviewScreen(
+                        viewModel = livePreviewViewModel,
+                        initialPhotoId = pendingPreviewPhotoId,
+                        onInitialPhotoConsumed = { pendingPreviewPhotoId = null },
+                    )
                 }
 
                 composable(FrameRelayDestination.Gallery.route) {
-                    GalleryStubScreen()
+                    val galleryViewModel: GalleryViewModel = viewModel(
+                        factory = GalleryViewModel.factory(
+                            settingsDataStore = app.settingsDataStore,
+                            eventDao = app.database.eventDao(),
+                            photoDao = app.database.photoDao(),
+                            storageManager = app.storageManager,
+                            editPresetManager = app.editPresetManager,
+                            editRecipeClipboard = app.editRecipeClipboard,
+                            displayBroadcaster = app.displayBroadcaster,
+                            uploadCoordinator = app.uploadCoordinator,
+                            deviceTelemetryMonitor = app.deviceTelemetryMonitor,
+                        ),
+                    )
+                    GalleryScreen(
+                        viewModel = galleryViewModel,
+                        onOpenPhotoPreview = { photoId ->
+                            pendingPreviewPhotoId = photoId
+                            navController.navigate(FrameRelayDestination.Preview.route) {
+                                popUpTo(FrameRelayDestination.Dashboard.route) {
+                                    saveState = true
+                                }
+                                launchSingleTop = true
+                                restoreState = true
+                            }
+                        },
+                    )
                 }
 
                 composable(FrameRelayDestination.Settings.route) {
@@ -294,73 +336,6 @@ private fun FrameRelayBottomBar(
                     )
                     Spacer(modifier = Modifier.height(6.dp))
                 }
-            }
-        }
-    }
-}
-
-@Composable
-private fun PreviewStubScreen() {
-    // TODO(Task 7): Replace stub with full Live Preview, Unreviewed Filmstrip & Quick Edit screen
-    Task7StubContainer(
-        badge = "TASK 7",
-        title = "Live Preview & Quick Edit",
-        detail = "Layar preview full-screen, non-blocking Unreviewed Filmstrip, dan panel Quick Edit (.xmp, .cube, Crop) akan hadir pada Task 7.",
-    )
-}
-
-@Composable
-private fun GalleryStubScreen() {
-    // TODO(Task 7): Replace stub with full Gallery, Select-by-Date & 4-state Cache/Trash Manager screen
-    Task7StubContainer(
-        badge = "TASK 7",
-        title = "Gallery & Cache/Trash Manager",
-        detail = "Layar Galeri, filter Select-by-Date, Pin/Keep, dan pengelola Sampah 24 jam akan hadir pada Task 7.",
-    )
-}
-
-@Composable
-private fun Task7StubContainer(
-    badge: String,
-    title: String,
-    detail: String,
-) {
-    val colors = CamFlowThemeTokens.colors
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(colors.bgCanvas)
-            .padding(16.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(6.dp),
-            color = colors.bgSurface,
-            border = BorderStroke(1.dp, colors.borderDefault),
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                StatusBadge(label = badge, variant = BadgeVariant.PENDING)
-                Text(
-                    text = title,
-                    style = CamFlowTypography.titleMedium,
-                    color = colors.textPrimary,
-                )
-                Text(
-                    text = detail,
-                    style = CamFlowTypography.bodySmall,
-                    color = colors.textSecondary,
-                )
-                Text(
-                    text = "Status: Segera hadir (Coming soon)",
-                    style = CamFlowMonoStyles.ExifReadout,
-                    color = colors.textSecondary,
-                )
             }
         }
     }

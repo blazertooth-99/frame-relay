@@ -156,3 +156,26 @@ PENDING (createdAtMillis ASC)
   - `.xmp` & `.cube` Preset Manager via SAF `OpenDocument` (copied to temp on `Dispatchers.IO`, cleaned up in `NonCancellable + ioDispatcher`, delegated to `EditPresetManager`).
   - External Display Port (`1024..65535`), Auto-Start toggle, and WebSocket vs HDMI mode.
   - Storage & DB Maintenance: `Auto-Purge Trash 24 Jam` toggle, safe `Bersihkan Cache Uploaded` (`EventStorageManager.cleanUploadedToThumbOnly` + StatFs refresh), and `Reset & Vacuum DB` (confirmation dialog + automatic block when `countLockedEvents() > 0` or `countActiveQueuePhotos() > 0`).
+
+## Task 7: UI Media — Live Preview & Quick Editor (#3) + Gallery, Cache Manager & Trash (#4)
+
+### 7.1 Shared Edit Clipboard & Storage/DAO Additions (Zero Room Schema Change)
+- `EditRecipeClipboard` (`core/edit/`): Thread-safe `StateFlow<EditRecipe?>` shared across Screen #3 (`Copy Edit` / `Paste Edit`) and Screen #4 (batch `Paste Edit`).
+- `PhotoDao`: Added targeted atomic queries `updateStarred`, `enqueueForUpload`, `enqueueBatchForUpload`, `rejectAndMoveToTrash` (`WHERE localState = 'LOCAL_FULL' AND uploadStatus != 'UPLOADING'`, preserving `UPLOADED` via SQL `CASE`), and `updatePinnedStateBatch`.
+- `EventStorageManager`: Added `deleteLocalKeepThumbSafe(photoIds)` (converts only unlocked `LOCAL_FULL` + `UPLOADED` photos to `THUMB_ONLY`, preserving `thumbPath` & `driveFileUrl`, returning exact skipped protected IDs & freed bytes; never calls Drive delete) and `setPinnedSafe(photoIds, pinned)` (500-ID chunking).
+
+### 7.2 Screen #3 Live Preview, Unreviewed Filmstrip & Quick Editor (`feature/preview`)
+- `LivePreviewViewModel` + `LivePreviewScreen`:
+  - **Non-Blocking Filmstrip + `Auto-Advance`:** Shared `shareIn` + `flatMapLatest` event/photo snapshot eliminates event-switch tear frames. With `Auto-Advance` OFF, incoming USB burst shots prepend to the horizontal `LazyRow(key, contentType)` filmstrip (`180x180` Coil 3) and increment `unreviewedCount` without hijacking the active photo.
+  - **Viewfinder Canvas & EXIF Strip:** `awaitEachGesture` consumes pointer events only on multi-touch pinch or zoomed pan (`scale > 1.01f`) so single-finger vertical scroll passes through at `1x`, with deferred draw-phase `Modifier.graphicsLayer { ... }` and double-tap `1x <-> 2.5x`. Non-destructive edited preview renders off-Main-Thread (`1080px` max edge, zero `.recycle()` on `ImageBitmap`).
+  - **Quick Culling & Display Actions (`≥48dp`):** `Star` (updates Room + notifies `DisplayStateBroadcaster`), `Reject & Cancel Queue` (refuses `UPLOADING`/`KEPT_PINNED`/`THUMB_ONLY`/locked events; clears TV display), `Push TV`, and `Upload Now` (resumes paused Manual/Offline pools while blocking `AuthExpired`/`DriveQuotaFull`).
+  - **Quick Editor `ModalBottomSheet`:** `.xmp` & `.cube` presets, LUT intensity slider, all 10 `XmpToneParams` sliders (Exposure, Contrast, Highlights, Shadows, Whites, Blacks, Temp, Tint, Vibrance, Saturation) with local drag state, 5 Crop ratios (`Original`, `4:5`, `9:16`, `1:1`, `16:9`), `Copy Edit`, `Paste Edit`, `Reset Edit`, `Simpan Edit`.
+  - **QR Code Card:** `HiddenOffline` in Offline Tether Mode, `Preparing` while `PENDING`/`UPLOADING`, and `#FFFFFF`/`#09090B` `QrCodeSurface` + Copy/Open Drive when `UPLOADED`.
+
+### 7.3 Screen #4 Gallery, Select-by-Date, Safety Lock & Trash Drawer (`feature/gallery`)
+- `GalleryViewModel` + `GalleryScreen`:
+  - **Event Switcher & `Lock Event`:** Switches active `EventFolderEntity` and toggles `isLocked` (blocks bulk delete/clean).
+  - **4-Segment Storage Card + Search/5 Filters/5 Sorts + `Retry All Failed (N)`:** `StorageBreakdownBar` + `Sampah (X MB)` pill; filters (`ALL`/`UPLOADED`/`PENDING`/`FAILED`/`KEPT`), search, 5 sorts (`NEWEST`/`OLDEST`/`LARGEST`/`SMALLEST`/`UPLOAD_STATUS`), and Offline/Auth/Quota-safe retry.
+  - **Date-Grouped 3-Col Grid (`captureDateKey`):** `LazyVerticalGrid` with stable keys (`hdr_*`, `photo_*`), explicit `contentType`, and remembered Coil 3 `LocalPlatformContext` `360x360` `ImageRequest`s. Each date header shows Indonesian date + count + MB + 1-tap `Pilih Tanggal`.
+  - **Smart Selection Pills & Multi-Select Bar:** `+ Semua di [Tanggal]`, `+ Hanya yang Sudah Upload`, `+ Belum di-Keep`; real-time selected MB readout; `Keep/Pin`, `Paste Edit`, `Hapus Lokal (Bebaskan X MB)` (`THUMB_ONLY` + `DisplayStateBroadcaster` sync), `Ke Sampah`, and `Retry`. Explicit snackbar reports skipped protected items (`PENDING`/`UPLOADING`/`KEPT_PINNED`/locked) and Drive safety.
+  - **Trash Drawer (`ModalBottomSheet`):** Displays `LOCAL_TRASH` items with 24h auto-purge countdown (`remember(isTrashSheetOpen)`), per-item/all `Pulihkan`, and Drive-safe `Kosongkan Sampah (Bebaskan X MB)` confirmation dialog.

@@ -8,6 +8,7 @@ import com.camflow.core.display.DisplayStateBroadcaster
 import com.camflow.core.display.HdmiPresentationManager
 import com.camflow.core.display.LocalDisplayServer
 import com.camflow.core.edit.EditPresetManager
+import com.camflow.core.edit.EditRecipeClipboard
 import com.camflow.core.edit.QuickEditProcessor
 import com.camflow.core.hardware.DeviceTelemetryMonitor
 import com.camflow.core.hardware.UsbDeviceMonitor
@@ -73,6 +74,10 @@ class CamFlowApp : Application() {
             photoDao = database.photoDao(),
             presetsDir = File(filesDir, "presets"),
         )
+    }
+
+    val editRecipeClipboard: EditRecipeClipboard by lazy {
+        EditRecipeClipboard()
     }
 
     val quickEditProcessor: QuickEditProcessor by lazy {
