@@ -4,7 +4,7 @@ All notable changes to CamFlow (`frame-relay`) follow [Keep a Changelog](https:/
 
 ## [Unreleased]
 
-### Task 3 — Google Drive OAuth & 3-Slot FIFO Resumable Upload
+### Task 3 — Google Drive OAuth & 3-Slot FIFO Resumable Upload (`82f010e`)
 - Added `okhttp-mockwebserver` test dependency (`gradle/libs.versions.toml`, `app/build.gradle.kts`), enabled `TetherForegroundService` (`foregroundServiceType="connectedDevice"`) in `AndroidManifest.xml`, and added targeted atomic upload-status queries in `PhotoDao.kt` (`markUploading`, `updateUploadProgress`, `markUploaded`, `markFailed`, `requeueFailedToPending`, `requeueAllFailedToPending`, `recoverStuckUploadingToPending`, `getFailedPhotos`).
 - Added `core/upload/` pure-JVM & OkHttp Drive layer (`DriveJsonCodec.kt`, `DriveAuthManager.kt`, `DriveApiClient.kt`, `ResumableUploader.kt`, `UploadBackoffPolicy.kt`): Credential Manager OAuth (`drive.file`), 1× Event Folder `anyone:reader` permission, 2 MiB `RandomAccessFile` chunked resumable upload with offset probe (`bytes */total`), MD5 verification, and typed HTTP error mapping (`401`, `403 storageQuotaExceeded`, `429`, `5xx`).
 - Added `FifoUploadCoordinator.kt` (`Semaphore(3)` strict FIFO, immediate slot release on failure, `5s → 15s → 30s` async backoff outside semaphore, 1× silent 401 refresh, 403 quota pause with `autoCleanupSuppressed = true`, `onPhotoUploaded` hook for Task 4), `RetryUploadWorker.kt` (`WorkManager` `CONNECTED` fallback), `TetherForegroundService.kt` (Android 15 `connectedDevice` FGS), and lazy wiring in `CamFlowApp.kt`.
