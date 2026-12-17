@@ -47,6 +47,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -307,6 +308,9 @@ class LivePreviewViewModel(
                 }
             }
         }
+        .onEach { snapshot ->
+            reconcileFilmstripSelection(eventId = snapshot.event?.id, photos = snapshot.photos)
+        }
         .shareIn(
             scope = viewModelScope,
             started = SharingStarted.Eagerly,
@@ -381,14 +385,6 @@ class LivePreviewViewModel(
             hasCopiedRecipe = editRecipeClipboard.copiedRecipe.value != null,
         ),
     )
-
-    init {
-        viewModelScope.launch {
-            eventWithPhotosFlow.collect { snapshot ->
-                reconcileFilmstripSelection(eventId = snapshot.event?.id, photos = snapshot.photos)
-            }
-        }
-    }
 
     fun selectPhoto(photoId: Long) {
         val target = latestPhotos.firstOrNull { it.id == photoId }
@@ -693,8 +689,8 @@ class LivePreviewViewModel(
     }
 
     fun saveDraftEdit() {
-        val selected = uiState.value.selectedPhoto ?: return
-        val recipeToSave = uiState.value.draftRecipe.normalized()
+        val selected = resolveSelectedPhoto() ?: return
+        val recipeToSave = resolveCurrentDraftRecipe(selected).normalized()
         viewModelScope.launch {
             try {
                 val saved = withContext(ioDispatcher) {
@@ -726,7 +722,12 @@ class LivePreviewViewModel(
     }
 
     fun copyEdit() {
-        val recipe = uiState.value.draftRecipe.normalized()
+        val selected = resolveSelectedPhoto()
+        val recipe = if (selected != null) {
+            resolveCurrentDraftRecipe(selected).normalized()
+        } else {
+            uiState.value.draftRecipe.normalized()
+        }
         editRecipeClipboard.copy(recipe)
         _interaction.update {
             it.copy(snackbarMessage = "Resep edit disalin. Siap ditempel ke foto lain.")
@@ -927,8 +928,24 @@ class LivePreviewViewModel(
         }
     }
 
+    private fun resolveSelectedPhoto(): PhotoItemEntity? {
+        val currentId = _interaction.value.selectedPhotoId
+        return latestPhotos.firstOrNull { it.id == currentId }
+            ?: latestPhotos.firstOrNull()
+            ?: uiState.value.selectedPhoto
+    }
+
+    private fun resolveCurrentDraftRecipe(selected: PhotoItemEntity): EditRecipe {
+        val interaction = _interaction.value
+        return if (interaction.draftPhotoId == selected.id) {
+            interaction.draftRecipe
+        } else {
+            EditRecipeCodec.decode(selected.editRecipeJson).getOrDefault(EditRecipe())
+        }
+    }
+
     private fun mutateDraft(transform: (EditRecipe) -> EditRecipe) {
-        val selected = uiState.value.selectedPhoto ?: return
+        val selected = resolveSelectedPhoto() ?: return
         val persisted = EditRecipeCodec.decode(selected.editRecipeJson).getOrDefault(EditRecipe())
         _interaction.update { current ->
             val base = if (current.draftPhotoId == selected.id) current.draftRecipe else persisted

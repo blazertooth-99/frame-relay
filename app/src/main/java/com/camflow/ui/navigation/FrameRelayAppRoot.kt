@@ -110,8 +110,9 @@ fun FrameRelayAppRoot(
         }
     }
 
+    val authState by app.driveAuthManager.authState.collectAsStateWithLifecycle()
     val startDestination = remember {
-        if (app.driveAuthManager.authState.value !is DriveAuthState.SignedOut) {
+        if (authState !is DriveAuthState.SignedOut) {
             FrameRelayDestination.Dashboard.route
         } else {
             FrameRelayDestination.Login.route

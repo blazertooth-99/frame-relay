@@ -77,7 +77,8 @@ Setiap perubahan fitur di masa depan **DILARANG** melanggar 7 aturan inti beriku
 ## 4. UI & 3-Theme Design System Rules
 * **Komponen Reusable (`com.camflow.ui.components`):** `FrameRelayStatusBar` (telemetri `BatteryManager` `%` + `°C`), `StatusBadge`, `QueueRow`, `QrCodeSurface` (wajib `ImageBitmap` off-Main-Thread tanpa manual `.recycle()`, latar `#FFFFFF` / `#09090B`), `RecoveryBanner`, dan `StorageBreakdownBar` (4 segmen).
 * **Screen Core & Media (`com.camflow.feature.*` & `com.camflow.ui.navigation`):** `MainActivity` (`singleTop` + `onNewIntent` USB + `HdmiPresentationManager.attachActivity`/`detachActivity`), `FrameRelayAppRoot` (`NavHost` + flat 4-tab `BottomNav` minimal `48dp`), `feature/login`, `feature/dashboard`, `feature/preview` (non-blocking Unreviewed Filmstrip + Quick Editor + `EditRecipeClipboard`), `feature/gallery` (`captureDateKey` 3-col Coil 3 grid + Select-by-Date + Safety Lock + 24h Trash Drawer), `feature/settings`.
-* **Disiplin Compose & Media:** Wajib `@Immutable` `UiState`, `key` + `contentType` pada `LazyVerticalGrid`/`LazyRow`, bungkus Coil 3 `ImageRequest` (`LocalPlatformContext.current`) dalam `remember(context, path)`, gunakan draw-phase `Modifier.graphicsLayer { ... }`, hindari blocking I/O / `file.delete()` di Main Thread (gunakan `NonCancellable + ioDispatcher` untuk cleanup temp SAF), hindari write DataStore/Room per-frame pada `Slider` (simpan saat `onValueChangeFinished`), dan jangan pernah menimpa `uploadStatus = 'UPLOADED'` menjadi `'REJECTED'` saat `rejectAndMoveToTrash`.
+* **Disiplin Compose & Media:** Wajib `@Immutable` `UiState`, `key` + `contentType` pada `LazyVerticalGrid`/`LazyRow`, bungkus Coil 3 `ImageRequest` (`LocalPlatformContext.current`) dalam `remember(context, path)`, gunakan draw-phase `Modifier.graphicsLayer { ... }`, hindari `StateFlow.value` di dalam body Composable/`remember` (pakai `collectAsStateWithLifecycle()` agar lolos Compose Lint `StateFlowValueCalledInComposition`), hindari blocking I/O / `file.delete()` di Main Thread (gunakan `NonCancellable + ioDispatcher` untuk cleanup temp SAF), hindari write DataStore/Room per-frame pada `Slider` (simpan saat `onValueChangeFinished`), dan jangan pernah menimpa `uploadStatus = 'UPLOADED'` menjadi `'REJECTED'` saat `rejectAndMoveToTrash`.
+* **Android 13+ Notifikasi & Lint:** Wajib cek `POST_NOTIFICATIONS` sebelum `NotificationManager.notify(...)` pada API 33+ (`TetherForegroundService`), serta pertahankan `lint { warning += "InvalidPackage" }` untuk Ktor Server CIO.
 * **Tipografi:** `Inter` untuk UI; `JetBrains Mono` (tabular numerals) wajib untuk EXIF, nama file, progres upload, suhu/baterai, dan kapasitas MB/GB.
 * **Aturan Mutlak QR Code:** Latar belakang (*quiet-zone*) QR Code di HP maupun External Display **selalu `#FFFFFF` murni** pada seluruh tema.
 * **Token Warna Terkunci:**
@@ -117,6 +118,11 @@ Setiap perubahan fitur di masa depan **DILARANG** melanggar 7 aturan inti beriku
 ### Playbook D: Mengubah UI / Screen Compose
 * Wajib verifikasi kontras & tampilan di **ketiga tema** (Indoor, Outdoor, Night).
 * Pastikan angka kapasitas storage dan 4 segmen warna (`Uploaded`, `Kept`, `Pending`, `Trash`) tetap sinkron dengan query Room.
+
+### Roadmap Ekspansi Pasca-`v1.0.0-mvp`
+* **Cloud Storage Adapter (Cloudflare R2 / S3-compatible):** Implementasikan adapter baru di bawah `core/upload/` mengikuti kontrak `DriveFileUploader` & `FifoUploadCoordinator` (tetap pertahankan `Semaphore(3)` FIFO, MD5 verification, dan `connectedDevice` FGS).
+* **Multi-Brand Camera Quirks (Leica / Hasselblad / OM System / Panasonic):** Ikuti **Playbook C** melalui `CameraVendorProfile` + mock PTP packet test di `PtpEngineAndFilterTest`.
+* **Bundled Font Assets & Physical Smoke:** Tambahkan file `.ttf` `Inter` & `JetBrains Mono` di `res/font/` pada fase polish jika dibutuhkan, dan eksekusi checklist lapangan `docs/HARDWARE_SMOKE_TEST.md` sebelum rilis Play Store / produksi.
 
 ---
 

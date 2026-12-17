@@ -1,6 +1,6 @@
 # FrameRelay Progress Tracker
 
-**Overall Progress:** 7 / 8 tasks complete (87.5%)
+**Overall Progress:** 8 / 8 tasks complete (100.0% — `v1.0.0-mvp` locked)
 
 | Task | Scope | Status | Progress | Commit | Notes / Blockers |
 | :---: | :--- | :---: | :---: | :---: | :--- |
@@ -11,7 +11,7 @@
 | **5** | Quick Edit Engine Terisolasi (`.xmp`, `.cube`, Crop) & FrameRelay Branding | `DONE` | 100% (review approved) | `8389ea1` | Non-destructive `.xmp` parser, streaming `.cube` 3D LUT + EGL30 GPU/CPU fallback, 5 crop ratios + anti-OOM decode, Room `EditPresetManager` Copy/Paste/Reset, FrameRelay branding & 19 pure-JVM tests approved (`BLOCKED_ENV` locally — CI verification on push) |
 | **6** | UI Core — Login, Dashboard & Settings (`#1`, `#2`, `#5`) | `DONE` | 100% (review approved) | `d8ca595` | `MainActivity`, `NavHost` + 4-tab `BottomNav`, 6 pro-camera components (`#FFFFFF` `QrCodeSurface`, `FrameRelayStatusBar` battery/temp, 4-segment `StorageBreakdownBar`, `RecoveryBanner`), Screens `#1`/`#2`/`#5` (3-theme `@Preview`s), SAF `.xmp`/`.cube`/logo import & 18 pure-JVM ViewModel tests approved (`BLOCKED_ENV` locally — CI verification on push) |
 | **7** | UI Media — Live Preview, Quick Edit & Gallery/Trash (`#3`, `#4`) | `DONE` | 100% (review approved) | `594e62a` | Screen `#3` Live Preview (non-blocking Filmstrip + `Auto-Advance`, pinch/double-tap zoom, Quick Culling, 10-slider Quick Editor + `.xmp`/`.cube`/Crop + `EditRecipeClipboard`, `#FFFFFF` QR), Screen `#4` Gallery (`captureDateKey` 3-col Coil 3 grid, `Pilih Tanggal`, 3 Smart Pills, Safety-Locked `THUMB_ONLY`/Trash, 24h Trash Drawer) & 19 pure-JVM ViewModel tests approved (`BLOCKED_ENV` locally — CI verification on push) |
-| **8** | E2E Integration, Final Audit & Hardware Smoke | `TODO` | 0% | `-` | Ready to start (Tasks 1–7 complete) |
+| **8** | E2E Integration, Final Audit & Hardware Smoke | `DONE` | 100% (audit approved) | `pending` | `InMemoryFrameRelayDb` + 9 E2E integration tests (`Happy Path`, 3 Upload Modes, Offline, F1–F6), `docs/HARDWARE_SMOKE_TEST.md`, whole-branch audit (Compose/Android Lint fixes, `LivePreviewViewModel` race fix, API 33+ notification guard, ProGuard), CI 3-gate (`testDebugUnitTest` + `assembleDebug` + `lintDebug`), 132 total `@Test`s (`BLOCKED_ENV` locally — CI verification on push) |
 
 ## Active Environment Blockers
 - **Local Toolchain Missing:** Host only has SapMachine JRE 11 (missing JDK 17, Android SDK 35, and local `gradle` CLI). All JVM unit tests run in `.github/workflows/android-ci.yml` on push/PR.

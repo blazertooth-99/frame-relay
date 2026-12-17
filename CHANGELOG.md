@@ -2,7 +2,22 @@
 
 All notable changes to FrameRelay (`frame-relay`) follow [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## [Unreleased]
+## [1.0.0-mvp] - 2026-12-17
+
+### Release Summary
+FrameRelay `v1.0.0-mvp` locks Tasks 1–8 end-to-end: Android 15 `connectedDevice` USB-C OTG PTP JPG-only ingestion, Room WAL 4-state Cache/Trash & Select-by-Date storage safety, Google Drive 3-slot FIFO resumable upload with 1× folder-level sharing, Ktor CIO `:8080` WebSocket + HDMI `Presentation` external display (`#FFFFFF` QR), isolated non-destructive Quick Edit (`.xmp`, `.cube` 3D LUT, 5 Crop ratios), and 3-theme pro-camera Compose UI (`#1`–`#5`), backed by 132 pure-JVM unit + E2E tests and physical `HARDWARE_SMOKE_TEST.md`.
+
+### Task 8 — E2E Integration Suite, Whole-Branch Audit & Hardware Smoke Test
+- Added `app/src/test/java/com/camflow/e2e/InMemoryFrameRelayDb.kt` (SQL-faithful pure-JVM `EventDao`/`PhotoDao`/`PresetDao`) and `FrameRelayEndToEndIntegrationTest.kt` (9 pure-JVM E2E integration tests covering Happy Path `Auto All`, `AUTO_ALL`/`STARRED_ONLY`/`MANUAL_ONLY` sync, Offline Tether Mode, and failure/recovery scenarios F1–F6 across real `UsbPtpEngine`, `MockWebServer`, Ktor CIO `LocalDisplayServer`, `EventStorageManager`, `QuickEditProcessor`, `LivePreviewViewModel`, and `GalleryViewModel`).
+- Added field-ready physical test matrix `docs/HARDWARE_SMOKE_TEST.md` (Android 14/15 + Sony/Canon/Nikon/Fujifilm MSC->MTP setup + 6-scenario Pass/Fail checklist).
+- Updated `.github/workflows/android-ci.yml` (`android-verify` job) to execute `testDebugUnitTest`, `assembleDebug`, and `lintDebug` on push/PR.
+
+### Whole-Branch Review Notes (Task 8)
+- **CRITICAL (`FrameRelayAppRoot.kt`):** Replaced direct `app.driveAuthManager.authState.value` read inside `remember { ... }` with `collectAsStateWithLifecycle()` before `remember` to resolve Compose Lint `StateFlowValueCalledInComposition` error on `lintDebug`.
+- **CRITICAL (`app/build.gradle.kts`, `app/proguard-rules.pro`):** Added `lint { warning += "InvalidPackage" }` for Ktor Server CIO's unused JVM management/JMX classes (preventing `lintDebug` failure) and added `-dontwarn org.slf4j.**` / `-dontwarn java.lang.management.**` for R8 release builds.
+- **CRITICAL (`LivePreviewViewModel.kt`, `FrameRelayEndToEndIntegrationTest.kt`):** Moved `reconcileFilmstripSelection` into `.onEach` upstream of `.shareIn(...)` (removing `init` collector race), added `resolveSelectedPhoto()` & `resolveCurrentDraftRecipe()` for `saveDraftEdit()`/`copyEdit()`/`mutateDraft()` to prevent stale `uiState.value` races, and awaited settled `uiState` in E2E Scenario 9.
+- **IMPORTANT (`TetherForegroundService.kt`):** Added API 33+ `POST_NOTIFICATIONS` `ContextCompat.checkSelfPermission` guard before `NotificationManager.notify(...)` while preserving `ServiceCompat.startForeground` continuity.
+- **MINOR (`FrameRelayEndToEndIntegrationTest.kt`):** Registered test `LivePreviewViewModel`/`GalleryViewModel` instances in `ViewModelStore` and invoked `viewModelStore.clear()` in `tearDown()` prior to shutting down `Dispatchers.Main`.
 
 ### Task 7 — UI Media: Live Preview & Quick Editor (#3) + Gallery, Cache Manager & Trash (#4) (`594e62a`)
 - Added shared `EditRecipeClipboard.kt` (`core/edit/`), targeted atomic culling/pinning queries in `PhotoDao.kt` (zero Room schema changes), and safety-locked `deleteLocalKeepThumbSafe` / `setPinnedSafe` (500-ID chunking, zero Drive deletes) in `EventStorageManager.kt`.

@@ -60,6 +60,11 @@ android {
             excludes += "/META-INF/io.netty.versions.properties"
         }
     }
+
+    lint {
+        // Ktor Server CIO bundles optional JVM management/JMX classes unused on Android.
+        warning += "InvalidPackage"
+    }
 }
 
 room {

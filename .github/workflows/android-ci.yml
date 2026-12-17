@@ -7,8 +7,8 @@ on:
     branches: ["main", "master"]
 
 jobs:
-  unit-tests:
-    name: JVM Unit Tests (JDK 17)
+  android-verify:
+    name: Unit/E2E Tests, Debug APK & Lint (JDK 17)
     runs-on: ubuntu-latest
 
     steps:
@@ -26,11 +26,27 @@ jobs:
         with:
           gradle-version: 8.10.2
 
-      - name: Run Debug Unit Tests
+      - name: Run Debug Unit & E2E Tests
         run: |
           if [ -f ./gradlew ]; then
             chmod +x ./gradlew
             ./gradlew testDebugUnitTest --stacktrace
           else
             gradle testDebugUnitTest --stacktrace
+          fi
+
+      - name: Assemble Debug APK
+        run: |
+          if [ -f ./gradlew ]; then
+            ./gradlew assembleDebug --stacktrace
+          else
+            gradle assembleDebug --stacktrace
+          fi
+
+      - name: Run Android Lint (Debug)
+        run: |
+          if [ -f ./gradlew ]; then
+            ./gradlew lintDebug --stacktrace
+          else
+            gradle lintDebug --stacktrace
           fi

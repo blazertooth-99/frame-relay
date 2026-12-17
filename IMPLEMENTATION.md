@@ -179,3 +179,16 @@ PENDING (createdAtMillis ASC)
   - **Date-Grouped 3-Col Grid (`captureDateKey`):** `LazyVerticalGrid` with stable keys (`hdr_*`, `photo_*`), explicit `contentType`, and remembered Coil 3 `LocalPlatformContext` `360x360` `ImageRequest`s. Each date header shows Indonesian date + count + MB + 1-tap `Pilih Tanggal`.
   - **Smart Selection Pills & Multi-Select Bar:** `+ Semua di [Tanggal]`, `+ Hanya yang Sudah Upload`, `+ Belum di-Keep`; real-time selected MB readout; `Keep/Pin`, `Paste Edit`, `Hapus Lokal (Bebaskan X MB)` (`THUMB_ONLY` + `DisplayStateBroadcaster` sync), `Ke Sampah`, and `Retry`. Explicit snackbar reports skipped protected items (`PENDING`/`UPLOADING`/`KEPT_PINNED`/locked) and Drive safety.
   - **Trash Drawer (`ModalBottomSheet`):** Displays `LOCAL_TRASH` items with 24h auto-purge countdown (`remember(isTrashSheetOpen)`), per-item/all `Pulihkan`, and Drive-safe `Kosongkan Sampah (Bebaskan X MB)` confirmation dialog.
+
+## Task 8: E2E Integration Suite, Whole-Branch Audit & `v1.0.0-mvp` Verification
+
+### 8.1 Full-Pipeline E2E Suite (`app/src/test/java/com/camflow/e2e/`)
+- `InMemoryFrameRelayDb`: Pure-JVM SQL-faithful implementation of `EventDao` (10), `PhotoDao` (45), `PresetDao` (5), `CASCADE` delete, `StorageBreakdown` math, `captureDateKey` queries, and `VACUUM` counter.
+- `FrameRelayEndToEndIntegrationTest` (9 deterministic JUnit 5 tests, zero `Thread.sleep`, zero Robolectric):
+  - Wires `UsbPtpEngine` + binary `PtpPacketCodec` + `MockPtpTransport` -> `InMemoryFrameRelayDb` -> `FifoUploadCoordinator` + `ResumableUploader` + `DriveApiClient` (`MockWebServer`) -> `DisplayStateBroadcaster` + live Ktor CIO `LocalDisplayServer` (`127.0.0.1:0`) -> `EventStorageManager` -> `EditPresetManager` + `QuickEditProcessor` -> `LivePreviewViewModel` & `GalleryViewModel`.
+  - Covers Happy Path (`Auto All`, RAW `.ARW` skip, 1× folder permission), all 3 Upload Modes (`AUTO_ALL`, `STARRED_ONLY`, `MANUAL_ONLY`), Offline Tether Mode (zero internet, QR hidden on phone & WebSocket), and F1–F6 failure/recovery scenarios.
+
+### 8.2 Whole-Branch Lint, ProGuard & CI Verification Gate
+- `.github/workflows/android-ci.yml`: Runs `testDebugUnitTest --stacktrace`, `assembleDebug --stacktrace`, and `lintDebug --stacktrace` (132 `@Test` methods across 18 test suites).
+- `app/build.gradle.kts` (`lint { warning += "InvalidPackage" }`) & `app/proguard-rules.pro` (`-dontwarn org.slf4j.**`, `-dontwarn java.lang.management.**`) keep Ktor CIO clean under Android Lint and R8.
+- `FrameRelayAppRoot.kt` (`collectAsStateWithLifecycle` for lint-safe `startDestination`), `TetherForegroundService.kt` (API 33+ `POST_NOTIFICATIONS` permission check before `manager.notify`), and `docs/HARDWARE_SMOKE_TEST.md` (physical Sony/Canon/Nikon/Fuji + HDMI + 2m darkroom QR smoke checklist).

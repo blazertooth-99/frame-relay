@@ -1,4 +1,4 @@
-# CamFlow baseline R8 / ProGuard rules
+# FrameRelay baseline R8 / ProGuard rules
 
 # Keep Room entities, DAOs, and TypeConverters
 -keep class com.camflow.core.data.db.** { *; }
@@ -12,3 +12,5 @@
 -dontwarn okhttp3.**
 -dontwarn okio.**
 -dontwarn io.ktor.**
+-dontwarn org.slf4j.**
+-dontwarn java.lang.management.**

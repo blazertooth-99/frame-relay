@@ -3,13 +3,13 @@
 ```text
 frame-relay/
 ├── .github/workflows/
-│   └── android-ci.yml                          # GitHub Actions CI: JDK 17 + Gradle 8.10.2 testDebugUnitTest
+│   └── android-ci.yml                          # GitHub Actions CI: JDK 17 + Gradle 8.10.2 testDebugUnitTest, assembleDebug & lintDebug
 ├── .gitignore                                  # Android/Gradle ignores + .superpowers/
 ├── AGENTS.md                                   # Permanent agent context, 8-task roadmap, locked rules & Git gate
 ├── ARCHITECTURE.md                             # 4-tier architecture, package boundaries, async pipeline & Room WAL schema
 ├── CHANGELOG.md                                # Keep a Changelog entries + independent Code Review Notes
 ├── IMPLEMENTATION.md                           # Task-by-task technical spec & 4-state Cache/Trash state machine
-├── SKILL.md                                    # Locked CamFlow engineering guardrails & color tokens
+├── SKILL.md                                    # Locked FrameRelay engineering guardrails, 3-theme tokens & post-MVP roadmap
 ├── build.gradle.kts                            # Root Gradle plugin declarations (AGP, Kotlin, Compose, KSP, Room)
 ├── gradle.properties                           # JVM args, parallel/caching, AndroidX, non-transitive R
 ├── settings.gradle.kts                         # Root project name (CamFlow) & :app module include
@@ -17,6 +17,7 @@ frame-relay/
 │   ├── libs.versions.toml                      # Version catalog (Kotlin 2.0.21, AGP 8.7.2, Room 2.6.1, Compose BOM, etc.)
 │   └── wrapper/gradle-wrapper.properties       # Gradle 8.10.2 distribution metadata
 ├── docs/
+│   ├── HARDWARE_SMOKE_TEST.md                  # Field hardware smoke checklist (Android 14/15, Sony/Canon/Nikon/Fuji, HDMI/QR)
 │   ├── PROGRESS.md                             # Task 1–8 status table, commit hashes & environment blockers
 │   ├── STRUCTURE.md                            # This directory map
 │   └── TEST_TRACKER.md                         # Task 1–8 & F1–F6 failure scenario verification matrix
@@ -42,7 +43,7 @@ frame-relay/
         │       │   │   └── StorageBreakdownBar.kt  # 4-segment internal storage bar (Uploaded/Kept/Pending/Trash) + StatFs GB
         │       │   └── navigation/
         │       │       ├── FrameRelayDestination.kt # Route definitions & 4-tab BottomNav metadata
-        │       │       └── FrameRelayAppRoot.kt    # Live 3-theme NavHost, startup purge/auto-start, BottomNav & Task 7 stubs
+        │       │       └── FrameRelayAppRoot.kt    # Live 3-theme NavHost, startup purge/auto-start, BottomNav & all 5 screens wired
         │       ├── feature/
         │       │   ├── login/
         │       │   │   ├── LoginViewModel.kt       # Google OAuth, Offline Tether Mode & USB MSC/MTP preflight state
@@ -118,6 +119,9 @@ frame-relay/
         │               └── storage/
         │                   └── EventStorageManager.kt  # Select-by-Date, safe Trash/Restore, 24h auto-purge, Clean Uploaded, guarded VACUUM
         └── test/java/com/camflow/
+            ├── e2e/
+            │   ├── InMemoryFrameRelayDb.kt             # SQL-faithful pure-JVM EventDao, PhotoDao, PresetDao & transaction/VACUUM mock
+            │   └── FrameRelayEndToEndIntegrationTest.kt # 9-scenario E2E suite (Happy Path, 3 Modes, Offline, F1–F6 across all modules)
             ├── feature/
             │   ├── login/
             │   │   └── LoginViewModelTest.kt           # Offline Tether, USB preflight states, Google Sign-In & permission actions
