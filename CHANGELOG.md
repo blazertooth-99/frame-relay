@@ -4,7 +4,7 @@ All notable changes to FrameRelay (`frame-relay`) follow [Keep a Changelog](http
 
 ## [Unreleased]
 
-### Task 6 — UI Core: Navigation Shell, Login (#1), Dashboard (#2) & Settings (#5)
+### Task 6 — UI Core: Navigation Shell, Login (#1), Dashboard (#2) & Settings (#5) (`d8ca595`)
 - Added Compose Navigation (`2.8.4`), Lifecycle Runtime/ViewModel Compose (`2.8.7`), and `material-icons-extended` to `gradle/libs.versions.toml` and `app/build.gradle.kts`.
 - Added `MainActivity.kt` (registered in `AndroidManifest.xml` with `MAIN`/`LAUNCHER` + `USB_DEVICE_ATTACHED` `singleTop` + `onNewIntent`), `DeviceTelemetryMonitor.kt` (`BatteryManager` `%`/`°C` + IO-dispatched `StatFs`), `ui/navigation/` (`FrameRelayDestination.kt`, `FrameRelayAppRoot.kt` with live 3-theme wiring, startup 24h trash purge & `displayAutoStart`, flat 4-tab `BottomNav`, and clean Task 7 stubs for Preview & Gallery).
 - Added reusable pro-camera components (`ui/components/`: `FrameRelayStatusBar`, `StatusBadge`, `QueueRow`, immutable `#FFFFFF`/`#09090B` `QrCodeSurface`, `RecoveryBanner`, 4-segment `StorageBreakdownBar`).
