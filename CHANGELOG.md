@@ -4,7 +4,7 @@ All notable changes to FrameRelay (`frame-relay`) follow [Keep a Changelog](http
 
 ## [Unreleased]
 
-### Task 5 — Isolated Non-Destructive Quick Edit Engine & FrameRelay Branding
+### Task 5 — Isolated Non-Destructive Quick Edit Engine & FrameRelay Branding (`8389ea1`)
 - Updated official user-facing brand to **FrameRelay** across `strings.xml`, `ExternalDisplayHtml.kt`, `TetherForegroundService.kt`, and project docs while preserving internal `com.camflow` package/`camflow.db` contracts.
 - Added targeted atomic `PhotoDao.updateEditRecipe` and `updateEditRecipeBatch` queries (zero Room schema migration needed; uses existing `PhotoItemEntity.editRecipeJson` and `PresetEntity`).
 - Added `core/edit/` non-destructive Quick Edit engine (`EditRecipeModels.kt`, pure-JVM `EditRecipeCodec.kt`, XXE-safe `XmpBasicParser.kt`, streaming `CubeLutParser.kt` + deterministic `CubeLutEvaluator`, `CropAndRatioEngine.kt` with 5 ratios & anti-OOM `computeSafeDecodeTargetEdge`, OpenGL ES 3.0 `GpuLutRenderer.kt` + 64-row strip `SoftwareQuickEditRenderer`, Room-backed `EditPresetManager.kt` with LRU LUT cache & Copy/Paste/Reset, and isolated `QuickEditProcessor.kt` on `Dispatchers.Default.limitedParallelism(2)`).
