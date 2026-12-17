@@ -127,3 +127,32 @@ PENDING (createdAtMillis ASC)
   - Render order: `Source JPG (Read-Only)` -> `EXIF Orientation` -> `Crop/Ratio` -> `XMP Tone + 3D LUT` (on isolated `Dispatchers.Default.limitedParallelism(2)`) -> `Resize (2048px Q85)` -> `Watermark (Task 2)` -> `Atomic Output`.
   - Anti-OOM for 33–45MP originals: `CropAndRatioEngine.computeSafeDecodeTargetEdge` computes safe pre-crop `inSampleSize` target (capped at `4096px`) before allocating `Bitmap`.
   - Zero-overhead passthrough when `recipe == null || recipe.isIdentity` (including deleted `lutPresetId` with neutral tone & no crop).
+
+## Task 6: UI Core — Navigation Shell, Login (#1), Dashboard (#2) & Settings (#5)
+
+### 6.1 App Shell, Telemetry & Reusable Pro-Camera Components (`MainActivity`, `ui/navigation`, `ui/components`)
+- `MainActivity`: Single-activity `ComponentActivity` registered for `MAIN`/`LAUNCHER` + `ACTION_USB_DEVICE_ATTACHED` (`singleTop` + `onNewIntent`), managing `UsbDeviceMonitor`, `DeviceTelemetryMonitor`, and `HdmiPresentationManager.attachActivity`/`detachActivity`.
+- `DeviceTelemetryMonitor`: `ACTION_BATTERY_CHANGED` sticky broadcast (`%`, `°C`, charging) + IO-dispatched `StatFs` internal storage telemetry + pure-JVM `formatBytesCompact` / `formatSpeedMbps`.
+- `FrameRelayAppRoot`: Live 3-theme `CamFlowTheme`, direct `settingsFlow.collect` (avoids synthetic default flash), `WindowInsetsControllerCompat` light/dark system-bar sync, startup `autoPurgeTrash24h` purge, `displayAutoStart` server trigger on entering non-Login routes, flat 4-tab `BottomNav` (`48dp+` targets, hidden on `#1 Login`), and honest Task 7 stubs for `#3 Preview` and `#4 Gallery`.
+- Reusable components: `FrameRelayStatusBar`, `StatusBadge` (`UPLOADED`/`UPLOADING`/`PENDING`/`FAILED`/`OFFLINE`/`USB_OK`/`USB_ERROR`), `QueueRow`, `QrCodeSurface` (off-Main-Thread `ImageBitmap` on immutable `#FFFFFF` / `#09090B` quiet-zone across all 3 themes, no unsafe `.recycle()`), `RecoveryBanner`, and 4-segment `StorageBreakdownBar`.
+
+### 6.2 Screen #1 Login & Preflight (`feature/login`)
+- `LoginViewModel` + `LoginScreen`: Credential Manager Google Sign-In (`drive.file`), mandatory secondary CTA `Start Offline Tether Mode (Local Only)` (persists `offlineTetherMode`, switches `DriveAuthManager` to `OfflineMode`, hides Display QR via `DisplayStateBroadcaster`), and live `UsbDeviceMonitor` Hardware Preflight checklist card with MSC -> MTP / PC Remote vendor hints and USB permission request.
+
+### 6.3 Screen #2 Dashboard Command Center (`feature/dashboard`)
+- `DashboardViewModel` + `DashboardScreen`:
+  - **Failure & Recovery Banners:** Reactive banners for `OFFLINE_SIGNAL` (resumes & retries failed uploads), `USB_WRONG_MODE`/`USB_DISCONNECTED` (MSC->MTP hint + Rescan/Permission), `AUTH_EXPIRED` (Re-Auth), and `DRIVE_QUOTA_FULL`.
+  - **Camera USB Status Card:** Live connection status + `JPG-Only (RAW Skipped)` indicator.
+  - **Active Event Session Card:** Active Drive folder info, scrollable `EventFolderModal` (select existing or create folder with 1× `DriveApiClient.createPublicEventFolder` permission toggle), and `Session QR` modal (`#FFFFFF` `QrCodeSurface`).
+  - **3-Way Upload Mode Switch:** `Auto All` | `★ Starred Only` | `⏸ Paused / Manual` atomically syncing `SettingsDataStore` (preserving `AUTO_PRESET`), `FifoUploadCoordinator` (`pause()`/`resume()`), and `DisplayStateBroadcaster`.
+  - **Internal Storage Summary Widget:** 4-segment `StorageBreakdownBar` (`Uploaded`, `Kept`, `Pending`, `Trash`) + `StatFs` `GB / Total GB` + shortcut to Gallery tab.
+  - **External Display Control Card:** WebSocket ON/OFF switch, `http://<ip>:8080` mono URL + clipboard copy, connected client count, and HDMI Presentation indicator (unconditionally stops HDMI on toggle OFF).
+  - **FIFO Upload Queue:** Strictly capped 3 active `UPLOADING` slots with live `UploadChunkProgress` + ordered `PENDING`/`FAILED` rows.
+
+### 6.4 Screen #5 Settings & Field Setup (`feature/settings`)
+- `SettingsViewModel` + `SettingsScreen`:
+  - Live 3-Theme Switcher (`Indoor Studio`, `Outdoor Daylight`, `Night OLED`).
+  - Export Profile (`2048px Fast Q85`, `1200px Web Q80`, `Original Q95`) & Non-Destructive Watermark config (position, smooth local-state opacity slider committing on `onValueChangeFinished`, PNG logo SAF picker, and wired `WatermarkRenderer.applyTextWatermark` text fallback).
+  - `.xmp` & `.cube` Preset Manager via SAF `OpenDocument` (copied to temp on `Dispatchers.IO`, cleaned up in `NonCancellable + ioDispatcher`, delegated to `EditPresetManager`).
+  - External Display Port (`1024..65535`), Auto-Start toggle, and WebSocket vs HDMI mode.
+  - Storage & DB Maintenance: `Auto-Purge Trash 24 Jam` toggle, safe `Bersihkan Cache Uploaded` (`EventStorageManager.cleanUploadedToThumbOnly` + StatFs refresh), and `Reset & Vacuum DB` (confirmation dialog + automatic block when `countLockedEvents() > 0` or `countActiveQueuePhotos() > 0`).

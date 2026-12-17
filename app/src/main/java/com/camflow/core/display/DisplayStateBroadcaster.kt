@@ -4,6 +4,7 @@ import com.camflow.core.data.db.LocalStorageState
 import com.camflow.core.data.db.PhotoItemEntity
 import com.camflow.core.data.db.UploadStatus
 import com.camflow.core.data.prefs.AppSettings
+import com.camflow.core.data.prefs.UploadMode
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -55,7 +56,11 @@ class DisplayStateBroadcaster(
 
     fun applySettings(settings: AppSettings) {
         val targetOffline = settings.offlineTetherMode
-        val targetSyncMode = settings.uploadMode.toDisplaySyncMode()
+        val targetSyncMode = when {
+            settings.uploadMode == UploadMode.MANUAL_QUICK_EDIT -> DisplaySyncMode.MANUAL_ONLY
+            settings.displaySyncMode == DisplaySyncMode.STARRED_ONLY -> DisplaySyncMode.STARRED_ONLY
+            else -> settings.uploadMode.toDisplaySyncMode()
+        }
         _state.update { current ->
             val showQr = !targetOffline
             val qrStatus = computeQrStatus(photo = current.photo, offlineMode = targetOffline)

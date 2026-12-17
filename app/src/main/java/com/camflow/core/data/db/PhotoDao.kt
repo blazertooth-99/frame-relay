@@ -172,6 +172,40 @@ interface PhotoDao {
     @Query("SELECT COUNT(*) FROM photos WHERE uploadStatus = :status")
     suspend fun countByUploadStatus(status: UploadStatus): Int
 
+    @Query(
+        """
+        SELECT * FROM photos
+        WHERE uploadStatus IN ('UPLOADING', 'PENDING', 'FAILED')
+          AND localState NOT IN ('LOCAL_TRASH', 'THUMB_ONLY')
+        ORDER BY
+          CASE uploadStatus
+            WHEN 'UPLOADING' THEN 0
+            WHEN 'PENDING' THEN 1
+            ELSE 2
+          END,
+          createdAtMillis ASC
+        """,
+    )
+    fun observeQueuePhotos(): Flow<List<PhotoItemEntity>>
+
+    @Query(
+        """
+        SELECT COUNT(*) FROM photos
+        WHERE uploadStatus IN ('PENDING', 'UPLOADING')
+          AND localState NOT IN ('LOCAL_TRASH', 'THUMB_ONLY')
+        """,
+    )
+    fun observeActiveQueueCount(): Flow<Int>
+
+    @Query(
+        """
+        SELECT COUNT(*) FROM photos
+        WHERE uploadStatus IN ('PENDING', 'UPLOADING')
+          AND localState NOT IN ('LOCAL_TRASH', 'THUMB_ONLY')
+        """,
+    )
+    suspend fun countActiveQueuePhotos(): Int
+
     // Targeted atomic upload-status mutations (never overwrite localState, isStarred, or trashedAtMillis)
     @Query(
         """

@@ -30,7 +30,29 @@ frame-relay/
         │   │   ├── values/strings.xml          # App name string resource
         │   │   └── xml/usb_device_filter.xml   # PTP class 6 + Sony/Canon/Nikon/Fujifilm USB VIDs
         │   └── java/com/camflow/
-        │       ├── CamFlowApp.kt               # Application entry holding Room DB, Settings, Storage, Upload, Display & QuickEdit
+        │       ├── CamFlowApp.kt               # Application entry holding Room DB, Settings, Storage, Upload, Display, QuickEdit & Telemetry
+        │       ├── MainActivity.kt             # Single-activity Compose host (USB onNewIntent, Telemetry & HDMI Activity binding)
+        │       ├── ui/
+        │       │   ├── components/
+        │       │   │   ├── FrameRelayStatusBar.kt  # Top pro-camera telemetry strip (USB, mode, BatteryManager % + °C)
+        │       │   │   ├── StatusBadge.kt          # Rectangular tabular-mono status badges (7 variants)
+        │       │   │   ├── QueueRow.kt             # FIFO upload slot/queue row with smooth progress & retry action
+        │       │   │   ├── QrCodeSurface.kt        # Immutable #FFFFFF/#09090B QR panel (off-Main-Thread ImageBitmap)
+        │       │   │   ├── RecoveryBanner.kt       # High-contrast action banners (Offline, USB/MSC, Auth Expired, Quota)
+        │       │   │   └── StorageBreakdownBar.kt  # 4-segment internal storage bar (Uploaded/Kept/Pending/Trash) + StatFs GB
+        │       │   └── navigation/
+        │       │       ├── FrameRelayDestination.kt # Route definitions & 4-tab BottomNav metadata
+        │       │       └── FrameRelayAppRoot.kt    # Live 3-theme NavHost, startup purge/auto-start, BottomNav & Task 7 stubs
+        │       ├── feature/
+        │       │   ├── login/
+        │       │   │   ├── LoginViewModel.kt       # Google OAuth, Offline Tether Mode & USB MSC/MTP preflight state
+        │       │   │   └── LoginScreen.kt          # Screen #1 Login & Hardware Preflight + 3-theme @Previews
+        │       │   ├── dashboard/
+        │       │   │   ├── DashboardViewModel.kt   # 3-way Upload switch, 3-slot FIFO queue, Event Folder, Display & Recovery
+        │       │   │   └── DashboardScreen.kt      # Screen #2 Dashboard Command Center + Folder/QR modals + 3-theme @Previews
+        │       │   └── settings/
+        │       │       ├── SettingsViewModel.kt    # 3-theme, Export/Watermark, SAF Preset Manager, Display & DB Reset guard
+        │       │       └── SettingsScreen.kt       # Screen #5 Settings & Field Setup + SAF pickers + 3-theme @Previews
         │       └── core/
         │           ├── edit/
         │           │   ├── EditRecipeModels.kt         # CropAspectRatio, NormalizedCropRect, XmpToneParams & EditRecipe
@@ -54,6 +76,7 @@ frame-relay/
         │           │   ├── Typography.kt       # Inter UI + JetBrains Mono tabular numeral (`tnum`) styles
         │           │   └── CamFlowTheme.kt     # LocalCamFlowColors CompositionLocal & CamFlowTheme composable
         │           ├── hardware/
+        │           │   ├── DeviceTelemetryMonitor.kt # Sticky BatteryManager %/°C receiver, IO StatFs & compact formatters
         │           │   ├── PtpConstants.kt     # ISO 15740 PTP opcodes, events, responses, formats & USB classes
         │           │   ├── CameraVendorProfile.kt # Sony/Canon/Nikon/Fujifilm/Generic timing quirks & PC Remote hints
         │           │   ├── PtpPacketCodec.kt   # Pure-JVM little-endian PTP command/event/ObjectInfo UTF-16LE codec
@@ -87,7 +110,15 @@ frame-relay/
         │               │   └── CamFlowDatabase.kt      # Room WAL database (exportSchema=true, no destructive migration, VACUUM helper)
         │               └── storage/
         │                   └── EventStorageManager.kt  # Select-by-Date, safe Trash/Restore, 24h auto-purge, Clean Uploaded, guarded VACUUM
-        └── test/java/com/camflow/core/
+        └── test/java/com/camflow/
+            ├── feature/
+            │   ├── login/
+            │   │   └── LoginViewModelTest.kt           # Offline Tether, USB preflight states, Google Sign-In & permission actions
+            │   ├── dashboard/
+            │   │   └── DashboardViewModelTest.kt       # 3-way upload switch, 3-slot FIFO cap, 4 recovery banners, Drive folder & WS
+            │   └── settings/
+            │       └── SettingsViewModelTest.kt        # 3-theme, export/watermark, real EditPresetManager import/delete & DB reset guard
+            └── core/
             ├── theme/
             │   └── ColorTokensTest.kt                  # Verifies all 3 theme palettes, storage bar tokens & #FFFFFF QR invariant
             ├── hardware/

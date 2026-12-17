@@ -104,16 +104,18 @@ class FifoUploadCoordinator(
 
     fun start() = kick()
 
+    fun pause() = pause(error = null, suppressAutoCleanup = null)
+
     fun pause(
-        error: UploadPoolError = _poolState.value.poolError,
-        suppressAutoCleanup: Boolean = _poolState.value.autoCleanupSuppressed,
+        error: UploadPoolError? = null,
+        suppressAutoCleanup: Boolean? = null,
     ) {
         cancelAllBackoffJobs()
         _poolState.update { current ->
             current.copy(
                 isPaused = true,
-                poolError = error,
-                autoCleanupSuppressed = current.autoCleanupSuppressed || suppressAutoCleanup,
+                poolError = error ?: current.poolError,
+                autoCleanupSuppressed = current.autoCleanupSuppressed || (suppressAutoCleanup ?: false),
             )
         }
         notifyStateChanged()

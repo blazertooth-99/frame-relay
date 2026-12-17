@@ -9,6 +9,8 @@ import com.camflow.core.display.HdmiPresentationManager
 import com.camflow.core.display.LocalDisplayServer
 import com.camflow.core.edit.EditPresetManager
 import com.camflow.core.edit.QuickEditProcessor
+import com.camflow.core.hardware.DeviceTelemetryMonitor
+import com.camflow.core.hardware.UsbDeviceMonitor
 import com.camflow.core.imaging.FastExportPipeline
 import com.camflow.core.imaging.WatermarkConfig
 import com.camflow.core.upload.DriveApiClient
@@ -35,6 +37,14 @@ class CamFlowApp : Application() {
 
     val storageManager: EventStorageManager by lazy {
         EventStorageManager.fromDatabase(database)
+    }
+
+    val usbDeviceMonitor: UsbDeviceMonitor by lazy {
+        UsbDeviceMonitor(this)
+    }
+
+    val deviceTelemetryMonitor: DeviceTelemetryMonitor by lazy {
+        DeviceTelemetryMonitor(this)
     }
 
     val okHttpClient: OkHttpClient by lazy {
@@ -119,6 +129,7 @@ class CamFlowApp : Application() {
                         logoPath = settings.watermarkLogoPath,
                         position = settings.watermarkPosition,
                         opacity = settings.watermarkOpacity,
+                        text = settings.watermarkText,
                     ),
                     recipeJson = photo.editRecipeJson,
                 )

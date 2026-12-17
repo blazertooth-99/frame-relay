@@ -10,6 +10,7 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.camflow.core.display.DisplaySyncMode
 import com.camflow.core.theme.AppThemeMode
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -53,6 +54,10 @@ data class AppSettings(
     val offlineTetherMode: Boolean = false,
     val autoCleanKeepLastN: Int = 50,
     val displayPort: Int = 8080,
+    val displaySyncMode: DisplaySyncMode = DisplaySyncMode.AUTO_ALL,
+    val watermarkText: String = "",
+    val displayAutoStart: Boolean = false,
+    val autoPurgeTrash24h: Boolean = true,
 )
 
 private val Context.camFlowDataStore: DataStore<Preferences> by preferencesDataStore(
@@ -78,6 +83,10 @@ class SettingsDataStore(
         val OFFLINE_TETHER_MODE = booleanPreferencesKey("offline_tether_mode")
         val AUTO_CLEAN_KEEP_LAST_N = intPreferencesKey("auto_clean_keep_last_n")
         val DISPLAY_PORT = intPreferencesKey("display_port")
+        val DISPLAY_SYNC_MODE = stringPreferencesKey("display_sync_mode")
+        val WATERMARK_TEXT = stringPreferencesKey("watermark_text")
+        val DISPLAY_AUTO_START = booleanPreferencesKey("display_auto_start")
+        val AUTO_PURGE_TRASH_24H = booleanPreferencesKey("auto_purge_trash_24h")
     }
 
     val settingsFlow: Flow<AppSettings> = dataStore.data.map { prefs ->
@@ -94,7 +103,11 @@ class SettingsDataStore(
             activeEventId = prefs[Keys.ACTIVE_EVENT_ID],
             offlineTetherMode = prefs[Keys.OFFLINE_TETHER_MODE] ?: false,
             autoCleanKeepLastN = (prefs[Keys.AUTO_CLEAN_KEEP_LAST_N] ?: 50).coerceAtLeast(0),
-            displayPort = prefs[Keys.DISPLAY_PORT] ?: 8080,
+            displayPort = (prefs[Keys.DISPLAY_PORT] ?: 8080).coerceIn(MIN_DISPLAY_PORT, MAX_DISPLAY_PORT),
+            displaySyncMode = prefs[Keys.DISPLAY_SYNC_MODE].toEnumOrDefault(DisplaySyncMode.AUTO_ALL),
+            watermarkText = prefs[Keys.WATERMARK_TEXT] ?: "",
+            displayAutoStart = prefs[Keys.DISPLAY_AUTO_START] ?: false,
+            autoPurgeTrash24h = prefs[Keys.AUTO_PURGE_TRASH_24H] ?: true,
         )
     }
 
@@ -104,6 +117,10 @@ class SettingsDataStore(
 
     suspend fun setUploadMode(mode: UploadMode) {
         dataStore.edit { it[Keys.UPLOAD_MODE] = mode.name }
+    }
+
+    suspend fun setDisplaySyncMode(mode: DisplaySyncMode) {
+        dataStore.edit { it[Keys.DISPLAY_SYNC_MODE] = mode.name }
     }
 
     suspend fun setResizeProfile(profile: ResizeProfile) {
@@ -119,6 +136,7 @@ class SettingsDataStore(
         logoPath: String?,
         position: WatermarkPosition,
         opacity: Float,
+        text: String = "",
     ) {
         dataStore.edit { prefs ->
             prefs[Keys.WATERMARK_ENABLED] = enabled
@@ -129,6 +147,7 @@ class SettingsDataStore(
             }
             prefs[Keys.WATERMARK_POSITION] = position.name
             prefs[Keys.WATERMARK_OPACITY] = opacity.coerceIn(0f, 1f)
+            prefs[Keys.WATERMARK_TEXT] = text
         }
     }
 
@@ -160,6 +179,23 @@ class SettingsDataStore(
         dataStore.edit { it[Keys.AUTO_CLEAN_KEEP_LAST_N] = keepLastN.coerceAtLeast(0) }
     }
 
+    suspend fun setDisplayPort(port: Int) {
+        dataStore.edit { it[Keys.DISPLAY_PORT] = port.coerceIn(MIN_DISPLAY_PORT, MAX_DISPLAY_PORT) }
+    }
+
+    suspend fun setDisplayAutoStart(enabled: Boolean) {
+        dataStore.edit { it[Keys.DISPLAY_AUTO_START] = enabled }
+    }
+
+    suspend fun setAutoPurgeTrash24h(enabled: Boolean) {
+        dataStore.edit { it[Keys.AUTO_PURGE_TRASH_24H] = enabled }
+    }
+
     private inline fun <reified T : Enum<T>> String?.toEnumOrDefault(default: T): T =
         this?.let { raw -> runCatching { enumValueOf<T>(raw) }.getOrNull() } ?: default
+
+    companion object {
+        const val MIN_DISPLAY_PORT: Int = 1024
+        const val MAX_DISPLAY_PORT: Int = 65535
+    }
 }

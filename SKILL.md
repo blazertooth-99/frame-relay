@@ -75,6 +75,9 @@ Setiap perubahan fitur di masa depan **DILARANG** melanggar 7 aturan inti beriku
 ---
 
 ## 4. UI & 3-Theme Design System Rules
+* **Komponen Reusable (`com.camflow.ui.components`):** `FrameRelayStatusBar` (telemetri `BatteryManager` `%` + `°C`), `StatusBadge`, `QueueRow`, `QrCodeSurface` (wajib `ImageBitmap` off-Main-Thread tanpa manual `.recycle()`, latar `#FFFFFF` / `#09090B`), `RecoveryBanner`, dan `StorageBreakdownBar` (4 segmen).
+* **Screen Core (`com.camflow.feature.*` & `com.camflow.ui.navigation`):** `MainActivity` (`singleTop` + `onNewIntent` USB + `HdmiPresentationManager.attachActivity`/`detachActivity`), `FrameRelayAppRoot` (`NavHost` + flat 4-tab `BottomNav` minimal `48dp`), `feature/login`, `feature/dashboard`, `feature/settings`.
+* **Disiplin Compose:** Wajib `@Immutable` `UiState`, hindari blocking I/O / `file.delete()` di Main Thread (gunakan `NonCancellable + ioDispatcher` untuk cleanup temp SAF), dan hindari write DataStore per-frame pada `Slider` (simpan saat `onValueChangeFinished`).
 * **Tipografi:** `Inter` untuk UI; `JetBrains Mono` (tabular numerals) wajib untuk EXIF, nama file, progres upload, suhu/baterai, dan kapasitas MB/GB.
 * **Aturan Mutlak QR Code:** Latar belakang (*quiet-zone*) QR Code di HP maupun External Display **selalu `#FFFFFF` murni** pada seluruh tema.
 * **Token Warna Terkunci:**

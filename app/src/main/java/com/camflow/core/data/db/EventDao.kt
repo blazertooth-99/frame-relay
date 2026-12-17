@@ -34,4 +34,10 @@ interface EventDao {
 
     @Query("DELETE FROM event_folders WHERE id = :eventId")
     suspend fun deleteById(eventId: Long): Int
+
+    @Query("SELECT COUNT(*) FROM event_folders WHERE isLocked = 1")
+    fun observeLockedEventCount(): Flow<Int>
+
+    @Query("SELECT COUNT(*) FROM event_folders WHERE isLocked = 1")
+    suspend fun countLockedEvents(): Int
 }

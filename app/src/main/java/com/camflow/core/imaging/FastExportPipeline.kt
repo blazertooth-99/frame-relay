@@ -97,24 +97,39 @@ class FastExportPipeline(
                 }
             }
 
-            if (watermarkConfig.enabled && !watermarkConfig.logoPath.isNullOrBlank()) {
-                val logoFile = File(watermarkConfig.logoPath)
-                if (logoFile.exists() && logoFile.isFile) {
-                    val logoBitmap = BitmapFactory.decodeFile(logoFile.absolutePath)
-                    if (logoBitmap != null) {
-                        try {
-                            val watermarked = WatermarkRenderer.applyWatermark(
-                                source = current,
-                                watermark = logoBitmap,
-                                config = watermarkConfig,
-                            )
-                            if (watermarked !== current) {
-                                current.recycle()
-                                current = watermarked
+            if (watermarkConfig.enabled) {
+                var logoApplied = false
+                if (!watermarkConfig.logoPath.isNullOrBlank()) {
+                    val logoFile = File(watermarkConfig.logoPath)
+                    if (logoFile.exists() && logoFile.isFile) {
+                        val logoBitmap = BitmapFactory.decodeFile(logoFile.absolutePath)
+                        if (logoBitmap != null) {
+                            try {
+                                val watermarked = WatermarkRenderer.applyWatermark(
+                                    source = current,
+                                    watermark = logoBitmap,
+                                    config = watermarkConfig,
+                                )
+                                if (watermarked !== current) {
+                                    current.recycle()
+                                    current = watermarked
+                                }
+                                logoApplied = true
+                            } finally {
+                                logoBitmap.recycle()
                             }
-                        } finally {
-                            logoBitmap.recycle()
                         }
+                    }
+                }
+                if (!logoApplied && watermarkConfig.text.isNotBlank()) {
+                    val watermarked = WatermarkRenderer.applyTextWatermark(
+                        source = current,
+                        text = watermarkConfig.text,
+                        config = watermarkConfig,
+                    )
+                    if (watermarked !== current) {
+                        current.recycle()
+                        current = watermarked
                     }
                 }
             }
