@@ -30,3 +30,29 @@ LOCAL_FULL ──(cleanUploaded keep N)─> THUMB_ONLY   (if UPLOADED & unlocked
 - **Select-by-Date (`selectDeletableByDate`):** Returns only `localState == LOCAL_FULL` AND `uploadStatus !in {PENDING, UPLOADING, FAILED}` in unlocked events.
 - **24h Trash Auto-Purge (`purgeTrashOlderThan24h`):** Cutoff = `nowMillis - 86_400_000L`. Never touches Google Drive.
 - **Safe Vacuum (`resetAndVacuumDb`):** Refuses with `Result.failure(IllegalStateException)` if `activeUploadingCount > 0` OR Room reports `UPLOADING > 0`; otherwise runs `clearAllTables()` + `VACUUM`.
+
+## Task 2: USB-C OTG PTP Engine & Fast Export Pipeline
+
+### 2.1 USB Mode Preflight & Vendor Quirk Registry (`core/hardware`)
+- `UsbDeviceMonitor` tracks `CameraConnectionState` (`Disconnected`, `WrongUsbMode`, `PermissionRequired`, `Connected`) via `StateFlow` and `ContextCompat.registerReceiver(..., RECEIVER_NOT_EXPORTED)` for attach/detach/explicit-package USB permission intents.
+- Pure-JVM `UsbDeviceMonitor.assessInterfaceClasses` classifies USB class `6` (`PTP_READY`) vs class `8` (`MASS_STORAGE_DETECTED`) vs `UNSUPPORTED`.
+- `CameraVendorProfile` isolates Sony (`0x054C`), Canon (`0x04A9`), Nikon (`0x04B0`), Fujifilm (`0x04CB`), and `GENERIC` `objectAddedDelayMs` + PC Remote hints outside the PTP loop (Playbook C).
+
+### 2.2 PTP Packet Flow & JPG-Only Gate (`PtpPacketCodec`, `PtpFormatFilter`, `UsbPtpEngine`)
+```text
+Interrupt IN (ObjectAdded 0x4002) -> decodeObjectAddedHandle
+  -> Bulk OUT/IN (GetObjectInfo 0x1008) -> decodeObjectInfo (UTF-16LE filename @ payload+52)
+  -> PtpFormatFilter.isSupportedJpg (reject .ARW/.CR2/.CR3/.NEF/.NRW/.RAF/.DNG/.ORF/.RW2/.SRW/.PEF/.MP4/.MOV/.AVI/.HIF/.HEIF)
+     ├─[REJECT] -> return null (0 GetObject calls; USB bus stays clear)
+     └─[ACCEPT] -> Bulk OUT/IN (GetObject 0x1009, multi-packet length header)
+                   -> atomic *.tmp -> renameTo (originalsDir on ioDispatcher)
+                   -> ExifDateExtractor -> optional thumbnail -> emit CapturedPhotoEvent
+```
+- `PtpTransport` decouples USB bulk I/O (`UsbBulkPtpTransport`) from `UsbPtpEngine` for pure-JVM burst testing.
+- `ExifDateExtractor.parseExifDateToKey` converts EXIF `DateTimeOriginal` (`YYYY:MM:DD HH:MM:SS`) to `YYYY-MM-DD`; falls back to `Instant.ofEpochMilli(fallbackEpochMillis).atZone(zoneId).toLocalDate()` on null/blank/invalid values. `ExtractedExif.toJson()` uses pure-JVM RFC 8259 escaping.
+
+### 2.3 Non-Destructive Export, Watermark & Offline QR (`core/imaging`)
+- `ImageMath.computeTargetDimensions` scales longest edge without ever upscaling (`FAST_2048`: `2048px Q85`, `WEB_1200`: `1200px Q80`, `ORIGINAL`: `Q95`). `computeWatermarkRect` places watermark within image bounds + margin for all 5 `WatermarkPosition` values.
+- `WatermarkRenderer.applyWatermark` copies source into a fresh `ARGB_8888` mutable `Bitmap` (original file & bitmap untouched).
+- `FastExportPipeline.exportForUpload` runs on `ioDispatcher`: downsampled EXIF-oriented decode -> `optionalTransform` hook (Task 5 Quick Edit `.xmp`/`.cube`/Crop) -> resize -> optional watermark -> atomic `*.tmp` rename -> streaming MD5 hex -> explicit `Bitmap.recycle()` in `finally`. `generateThumbnail` creates fast ~40 KB thumbs (`360px Q75`).
+- `QrGenerator` (`encodeMatrix` pure-JVM + `generateBitmap` Android) uses ZXing `QRCodeWriter` (`ErrorCorrectionLevel.M`, `MARGIN = 2`) with locked `#FFFFFF` background and `#09090B` foreground.

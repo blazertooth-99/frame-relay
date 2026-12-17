@@ -37,8 +37,8 @@
 - `com.camflow.core.data.prefs`: `SettingsDataStore` (`AppSettings`, `UploadMode`, `ResizeProfile`, `DisplayMode`, `WatermarkPosition`).
 - `com.camflow.core.data.db`: Room WAL database (`CamFlowDatabase`), entities (`EventFolderEntity`, `PhotoItemEntity`, `PresetEntity`), `StorageBreakdown`, DAOs (`EventDao`, `PhotoDao`, `PresetDao`), `CamFlowTypeConverters`. Zero UI/hardware imports.
 - `com.camflow.core.data.storage`: `EventStorageManager` — single owner of local file deletion, 4-state transitions, Select-by-Date filtering, 24h Trash purge, and guarded `VACUUM`.
-- `com.camflow.core.hardware` *(Task 2)*: USB-C OTG PTP parser & MSC/MTP monitor.
-- `com.camflow.core.imaging` *(Task 2/5)*: Fast 2048px Q85 export, non-destructive watermark, `.xmp`/`.cube` LUT & crop engine, ZXing QR generator.
+- `com.camflow.core.hardware`: USB-C OTG PTP engine (`PtpConstants`, `CameraVendorProfile`, pure-JVM `PtpPacketCodec`, `PtpFormatFilter`, `ExifDateExtractor`, `UsbDeviceMonitor`, `PtpTransport` / `UsbBulkPtpTransport`, `UsbPtpEngine`). Zero UI/DB imports; emits `CapturedPhotoEvent` via `SharedFlow` on `Dispatchers.IO`.
+- `com.camflow.core.imaging`: Pure-JVM `ImageMath`, non-destructive `WatermarkRenderer`, `FastExportPipeline` (EXIF orientation + `optionalTransform: ((Bitmap) -> Bitmap)?` hook for Task 5 `.xmp`/`.cube`/Crop + `ResizeProfile` + atomic write + MD5 + ~40 KB thumbnail), and offline ZXing `QrGenerator` (`#FFFFFF` / `#09090B` locked). Zero UI/DB imports.
 - `com.camflow.core.upload` *(Task 3)*: Drive OAuth, 1× folder permission, `Semaphore(3)` FIFO resumable upload in `connectedDevice` FGS, `WorkManager` retry.
 - `com.camflow.core.display` *(Task 4)*: Ktor CIO WebSocket server (`:8080`), HDMI `Presentation` backup, `DisplayStateBroadcaster`.
 - `com.camflow.feature.*` *(Task 6–7)*: Compose screens observing `StateFlow` only; zero direct SQL/file I/O.

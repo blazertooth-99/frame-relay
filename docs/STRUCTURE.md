@@ -36,6 +36,19 @@ frame-relay/
         │           │   ├── ColorTokens.kt      # AppThemeMode, CamFlowColors (3 palettes + immutable #FFFFFF QR)
         │           │   ├── Typography.kt       # Inter UI + JetBrains Mono tabular numeral (`tnum`) styles
         │           │   └── CamFlowTheme.kt     # LocalCamFlowColors CompositionLocal & CamFlowTheme composable
+        │           ├── hardware/
+        │           │   ├── PtpConstants.kt     # ISO 15740 PTP opcodes, events, responses, formats & USB classes
+        │           │   ├── CameraVendorProfile.kt # Sony/Canon/Nikon/Fujifilm/Generic timing quirks & PC Remote hints
+        │           │   ├── PtpPacketCodec.kt   # Pure-JVM little-endian PTP command/event/ObjectInfo UTF-16LE codec
+        │           │   ├── PtpFormatFilter.kt  # Pre-transfer JPG-only filter rejecting RAW/video/HEIF extensions
+        │           │   ├── ExifDateExtractor.kt # DateTimeOriginal -> YYYY-MM-DD with epoch fallback & JSON serializer
+        │           │   ├── UsbDeviceMonitor.kt # MSC vs PTP/MTP preflight detector & USB BroadcastReceiver StateFlow
+        │           │   └── UsbPtpEngine.kt     # PtpTransport, multi-packet UsbBulkPtpTransport & atomic capture engine
+        │           ├── imaging/
+        │           │   ├── ImageMath.kt        # Pure-JVM aspect-preserving resize (no upscale) & 5-pos watermark rect math
+        │           │   ├── WatermarkRenderer.kt # Non-destructive ARGB_8888 bitmap watermark compositing
+        │           │   ├── FastExportPipeline.kt # EXIF-oriented export (2048px Q85), Task 5 transform hook, MD5 & thumbs
+        │           │   └── QrGenerator.kt      # Offline ZXing QR matrix & bitmap generator (#FFFFFF / #09090B locked)
         │           └── data/
         │               ├── prefs/
         │               │   └── SettingsDataStore.kt    # Preferences DataStore for theme, upload/resize/display/watermark prefs
@@ -51,6 +64,10 @@ frame-relay/
         └── test/java/com/camflow/core/
             ├── theme/
             │   └── ColorTokensTest.kt                  # Verifies all 3 theme palettes, storage bar tokens & #FFFFFF QR invariant
+            ├── hardware/
+            │   └── PtpEngineAndFilterTest.kt           # Verifies PTP codec, RAW filter, vendor profiles, MSC/PTP & 50+50 burst
+            ├── imaging/
+            │   └── ExportMathAndQrTest.kt              # Verifies EXIF date/JSON, resize math, 5-pos watermark rect, QR & MD5
             └── data/storage/
                 └── EventStorageManagerTest.kt          # Verifies safety locks, pinned/locked/active immunity, THUMB_ONLY, 24h purge & VACUUM guard
 ```
