@@ -1,0 +1,217 @@
+package com.camflow.core.data.db
+
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.Query
+import androidx.room.Update
+import kotlinx.coroutines.flow.Flow
+
+@Dao
+interface PhotoDao {
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insert(photo: PhotoItemEntity): Long
+
+    @Update
+    suspend fun update(photo: PhotoItemEntity)
+
+    @Query("SELECT * FROM photos WHERE id = :photoId LIMIT 1")
+    suspend fun getById(photoId: Long): PhotoItemEntity?
+
+    @Query("SELECT * FROM photos WHERE id IN (:photoIds)")
+    suspend fun getByIds(photoIds: List<Long>): List<PhotoItemEntity>
+
+    @Query("SELECT * FROM photos WHERE eventId = :eventId ORDER BY createdAtMillis DESC")
+    suspend fun getByEventId(eventId: Long): List<PhotoItemEntity>
+
+    @Query(
+        """
+        SELECT * FROM photos
+        WHERE uploadStatus = 'PENDING'
+          AND localState NOT IN ('LOCAL_TRASH', 'THUMB_ONLY')
+        ORDER BY createdAtMillis ASC
+        LIMIT 1
+        """,
+    )
+    suspend fun getNextPendingFifo(): PhotoItemEntity?
+
+    @Query(
+        """
+        SELECT * FROM photos
+        WHERE uploadStatus = 'PENDING'
+          AND localState NOT IN ('LOCAL_TRASH', 'THUMB_ONLY')
+        ORDER BY createdAtMillis ASC
+        LIMIT :limit
+        """,
+    )
+    suspend fun getPendingFifoBatch(limit: Int): List<PhotoItemEntity>
+
+    @Query(
+        """
+        SELECT * FROM photos
+        WHERE eventId = :eventId AND captureDateKey = :dateKey
+        ORDER BY createdAtMillis DESC
+        """,
+    )
+    suspend fun getByCaptureDateKey(eventId: Long, dateKey: String): List<PhotoItemEntity>
+
+    @Query(
+        """
+        SELECT DISTINCT captureDateKey FROM photos
+        WHERE eventId = :eventId AND localState != 'LOCAL_TRASH'
+        ORDER BY captureDateKey DESC
+        """,
+    )
+    suspend fun getDistinctCaptureDates(eventId: Long): List<String>
+
+    @Query(
+        """
+        SELECT
+            COALESCE(SUM(CASE WHEN localState = 'LOCAL_FULL' AND uploadStatus = 'UPLOADED' THEN fullFileSizeBytes ELSE 0 END), 0) AS uploadedBytes,
+            COALESCE(SUM(CASE WHEN localState = 'KEPT_PINNED' THEN fullFileSizeBytes ELSE 0 END), 0) AS keptBytes,
+            COALESCE(SUM(CASE WHEN localState = 'LOCAL_FULL' AND uploadStatus != 'UPLOADED' THEN fullFileSizeBytes ELSE 0 END), 0) AS pendingBytes,
+            COALESCE(SUM(CASE WHEN localState = 'LOCAL_TRASH' THEN fullFileSizeBytes ELSE 0 END), 0) AS trashBytes,
+            COALESCE(SUM(fullFileSizeBytes + thumbFileSizeBytes), 0) AS totalBytes
+        FROM photos
+        WHERE (:eventId IS NULL OR eventId = :eventId)
+        """,
+    )
+    suspend fun getStorageBreakdown(eventId: Long? = null): StorageBreakdown
+
+    @Query(
+        """
+        SELECT
+            COALESCE(SUM(CASE WHEN localState = 'LOCAL_FULL' AND uploadStatus = 'UPLOADED' THEN fullFileSizeBytes ELSE 0 END), 0) AS uploadedBytes,
+            COALESCE(SUM(CASE WHEN localState = 'KEPT_PINNED' THEN fullFileSizeBytes ELSE 0 END), 0) AS keptBytes,
+            COALESCE(SUM(CASE WHEN localState = 'LOCAL_FULL' AND uploadStatus != 'UPLOADED' THEN fullFileSizeBytes ELSE 0 END), 0) AS pendingBytes,
+            COALESCE(SUM(CASE WHEN localState = 'LOCAL_TRASH' THEN fullFileSizeBytes ELSE 0 END), 0) AS trashBytes,
+            COALESCE(SUM(fullFileSizeBytes + thumbFileSizeBytes), 0) AS totalBytes
+        FROM photos
+        WHERE (:eventId IS NULL OR eventId = :eventId)
+        """,
+    )
+    fun observeStorageBreakdown(eventId: Long? = null): Flow<StorageBreakdown>
+
+    @Query("SELECT * FROM photos WHERE localState = 'LOCAL_TRASH' ORDER BY trashedAtMillis DESC")
+    suspend fun getTrashItems(): List<PhotoItemEntity>
+
+    @Query("SELECT * FROM photos WHERE localState = 'LOCAL_TRASH' ORDER BY trashedAtMillis DESC")
+    fun observeTrashItems(): Flow<List<PhotoItemEntity>>
+
+    @Query(
+        """
+        SELECT * FROM photos
+        WHERE localState = 'LOCAL_TRASH'
+          AND trashedAtMillis IS NOT NULL
+          AND trashedAtMillis <= :cutoffMillis
+        """,
+    )
+    suspend fun getExpiredTrash(cutoffMillis: Long): List<PhotoItemEntity>
+
+    @Query(
+        """
+        SELECT * FROM photos
+        WHERE uploadStatus = 'UPLOADED' AND localState = 'LOCAL_FULL'
+        ORDER BY createdAtMillis DESC
+        """,
+    )
+    suspend fun getUploadedLocalFullNewestFirst(): List<PhotoItemEntity>
+
+    @Query(
+        """
+        UPDATE photos
+        SET localState = :localState, trashedAtMillis = :trashedAtMillis
+        WHERE id = :photoId
+        """,
+    )
+    suspend fun updateLocalState(
+        photoId: Long,
+        localState: LocalStorageState,
+        trashedAtMillis: Long? = null,
+    ): Int
+
+    @Query(
+        """
+        UPDATE photos
+        SET localState = 'LOCAL_TRASH', trashedAtMillis = :trashedAtMillis
+        WHERE id IN (:photoIds)
+        """,
+    )
+    suspend fun moveToTrash(photoIds: List<Long>, trashedAtMillis: Long): Int
+
+    @Query(
+        """
+        UPDATE photos
+        SET localState = 'LOCAL_FULL', trashedAtMillis = NULL
+        WHERE id IN (:photoIds) AND localState = 'LOCAL_TRASH'
+        """,
+    )
+    suspend fun restoreFromTrash(photoIds: List<Long>): Int
+
+    @Query(
+        """
+        UPDATE photos
+        SET localFullPath = NULL,
+            fullFileSizeBytes = 0,
+            localState = 'THUMB_ONLY',
+            trashedAtMillis = NULL
+        WHERE id = :photoId
+        """,
+    )
+    suspend fun convertToThumbOnly(photoId: Long): Int
+
+    @Query(
+        """
+        SELECT COUNT(*) FROM photos
+        WHERE eventId = :eventId
+          AND uploadStatus IN ('PENDING', 'UPLOADING', 'FAILED')
+        """,
+    )
+    suspend fun countActiveUploadsForEvent(eventId: Long): Int
+
+    @Query("SELECT COUNT(*) FROM photos WHERE uploadStatus = :status")
+    suspend fun countByUploadStatus(status: UploadStatus): Int
+
+    @Query("DELETE FROM photos WHERE id = :photoId")
+    suspend fun deleteById(photoId: Long): Int
+
+    @Query("DELETE FROM photos WHERE eventId = :eventId")
+    suspend fun deleteByEventId(eventId: Long): Int
+
+    // Gallery sorting queries (excluding LOCAL_TRASH)
+    @Query(
+        """
+        SELECT * FROM photos
+        WHERE eventId = :eventId AND localState != 'LOCAL_TRASH'
+        ORDER BY createdAtMillis DESC
+        """,
+    )
+    fun observeByEventNewestFirst(eventId: Long): Flow<List<PhotoItemEntity>>
+
+    @Query(
+        """
+        SELECT * FROM photos
+        WHERE eventId = :eventId AND localState != 'LOCAL_TRASH'
+        ORDER BY createdAtMillis ASC
+        """,
+    )
+    fun observeByEventOldestFirst(eventId: Long): Flow<List<PhotoItemEntity>>
+
+    @Query(
+        """
+        SELECT * FROM photos
+        WHERE eventId = :eventId AND localState != 'LOCAL_TRASH'
+        ORDER BY fullFileSizeBytes DESC, createdAtMillis DESC
+        """,
+    )
+    fun observeByEventLargestFirst(eventId: Long): Flow<List<PhotoItemEntity>>
+
+    @Query(
+        """
+        SELECT * FROM photos
+        WHERE eventId = :eventId AND localState != 'LOCAL_TRASH'
+        ORDER BY isStarred DESC, createdAtMillis DESC
+        """,
+    )
+    fun observeByEventStarredFirst(eventId: Long): Flow<List<PhotoItemEntity>>
+}

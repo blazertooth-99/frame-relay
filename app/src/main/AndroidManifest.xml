@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <uses-feature
+        android:name="android.hardware.usb.host"
+        android:required="false" />
+
+    <application
+        android:name=".CamFlowApp"
+        android:allowBackup="false"
+        android:label="@string/app_name"
+        android:supportsRtl="true">
+
+        <!--
+            Task 3: Register TetherForegroundService with android:foregroundServiceType="connectedDevice"
+            (Android 15 compliance: NEVER use dataSync as primary tether FGS due to 6h/24h quota).
+            <service
+                android:name=".core.upload.TetherForegroundService"
+                android:exported="false"
+                android:foregroundServiceType="connectedDevice" />
+        -->
+    </application>
+</manifest>

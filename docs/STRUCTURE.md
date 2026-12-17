@@ -1,0 +1,56 @@
+# CamFlow Directory Structure
+
+```text
+frame-relay/
+├── .github/workflows/
+│   └── android-ci.yml                          # GitHub Actions CI: JDK 17 + Gradle 8.10.2 testDebugUnitTest
+├── .gitignore                                  # Android/Gradle ignores + .superpowers/
+├── AGENTS.md                                   # Permanent agent context, 8-task roadmap, locked rules & Git gate
+├── ARCHITECTURE.md                             # 4-tier architecture, package boundaries, async pipeline & Room WAL schema
+├── CHANGELOG.md                                # Keep a Changelog entries + independent Code Review Notes
+├── IMPLEMENTATION.md                           # Task-by-task technical spec & 4-state Cache/Trash state machine
+├── SKILL.md                                    # Locked CamFlow engineering guardrails & color tokens
+├── build.gradle.kts                            # Root Gradle plugin declarations (AGP, Kotlin, Compose, KSP, Room)
+├── gradle.properties                           # JVM args, parallel/caching, AndroidX, non-transitive R
+├── settings.gradle.kts                         # Root project name (CamFlow) & :app module include
+├── gradle/
+│   ├── libs.versions.toml                      # Version catalog (Kotlin 2.0.21, AGP 8.7.2, Room 2.6.1, Compose BOM, etc.)
+│   └── wrapper/gradle-wrapper.properties       # Gradle 8.10.2 distribution metadata
+├── docs/
+│   ├── PROGRESS.md                             # Task 1–8 status table, commit hashes & environment blockers
+│   ├── STRUCTURE.md                            # This directory map
+│   └── TEST_TRACKER.md                         # Task 1–8 & F1–F6 failure scenario verification matrix
+└── app/
+    ├── build.gradle.kts                        # :app config (minSdk 26, targetSdk 35, KSP, top-level Room schema export, JUnit 5)
+    ├── proguard-rules.pro                      # Baseline R8 / ProGuard rules for Room, Coroutines, OkHttp/Ktor
+    └── src/
+        ├── main/
+        │   ├── AndroidManifest.xml             # Permissions (CONNECTED_DEVICE FGS, USB host feature, no dataSync)
+        │   ├── res/
+        │   │   ├── values/strings.xml          # App name string resource
+        │   │   └── xml/usb_device_filter.xml   # PTP class 6 + Sony/Canon/Nikon/Fujifilm USB VIDs
+        │   └── java/com/camflow/
+        │       ├── CamFlowApp.kt               # Application entry holding Room DB, SettingsDataStore & EventStorageManager
+        │       └── core/
+        │           ├── theme/
+        │           │   ├── ColorTokens.kt      # AppThemeMode, CamFlowColors (3 palettes + immutable #FFFFFF QR)
+        │           │   ├── Typography.kt       # Inter UI + JetBrains Mono tabular numeral (`tnum`) styles
+        │           │   └── CamFlowTheme.kt     # LocalCamFlowColors CompositionLocal & CamFlowTheme composable
+        │           └── data/
+        │               ├── prefs/
+        │               │   └── SettingsDataStore.kt    # Preferences DataStore for theme, upload/resize/display/watermark prefs
+        │               ├── db/
+        │               │   ├── Entities.kt             # EventFolderEntity, PhotoItemEntity (zero BLOBs), PresetEntity, StorageBreakdown
+        │               │   ├── Converters.kt           # Room TypeConverters for UploadStatus, LocalStorageState, PresetType
+        │               │   ├── EventDao.kt             # EventFolder CRUD & lock/Drive folder queries
+        │               │   ├── PhotoDao.kt             # FIFO queue, captureDateKey, 4-segment storage breakdown, Trash/Thumb queries
+        │               │   ├── PresetDao.kt            # .xmp / .cube preset persistence
+        │               │   └── CamFlowDatabase.kt      # Room WAL database (exportSchema=true, no destructive migration, VACUUM helper)
+        │               └── storage/
+        │                   └── EventStorageManager.kt  # Select-by-Date, safe Trash/Restore, 24h auto-purge, Clean Uploaded, guarded VACUUM
+        └── test/java/com/camflow/core/
+            ├── theme/
+            │   └── ColorTokensTest.kt                  # Verifies all 3 theme palettes, storage bar tokens & #FFFFFF QR invariant
+            └── data/storage/
+                └── EventStorageManagerTest.kt          # Verifies safety locks, pinned/locked/active immunity, THUMB_ONLY, 24h purge & VACUUM guard
+```

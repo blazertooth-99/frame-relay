@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- USB Still Image Capture (PTP/MTP class 6) -->
+    <usb-device class="6" />
+
+    <!-- Sony (0x054c) -->
+    <usb-device vendor-id="1356" />
+    <!-- Canon (0x04a9) -->
+    <usb-device vendor-id="1193" />
+    <!-- Nikon (0x04b0) -->
+    <usb-device vendor-id="1200" />
+    <!-- Fujifilm (0x04cb) -->
+    <usb-device vendor-id="1227" />
+</resources>

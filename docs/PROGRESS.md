@@ -1,0 +1,17 @@
+# CamFlow Progress Tracker
+
+**Overall Progress:** 1 / 8 tasks complete (12.5%)
+
+| Task | Scope | Status | Progress | Commit | Notes / Blockers |
+| :---: | :--- | :---: | :---: | :---: | :--- |
+| **1** | Context Bootstrap, Scaffold, 3-Theme & Room DB (WAL) | `DONE` | 100% (review approved) | `pending` | Local host has SapMachine JRE 11 only (no JDK 17 / Android SDK / Gradle CLI); unit tests run via GitHub Actions CI |
+| **2** | USB-C OTG PTP Engine & Fast Export Pipeline | `TODO` | 0% | `-` | Waiting user confirmation to start Task 2 |
+| **3** | Drive OAuth & 3-Slot FIFO Resumable Upload | `TODO` | 0% | `-` | Blocked on Task 2 |
+| **4** | External Display Engine (WebSocket + HDMI) | `TODO` | 0% | `-` | Blocked on Task 2 |
+| **5** | Quick Edit Engine Terisolasi (`.xmp`, `.cube`, Crop) | `TODO` | 0% | `-` | Blocked on Task 2 |
+| **6** | UI Core — Login, Dashboard & Settings (`#1`, `#2`, `#5`) | `TODO` | 0% | `-` | Blocked on Tasks 1–4 |
+| **7** | UI Media — Live Preview, Quick Edit & Gallery/Trash (`#3`, `#4`) | `TODO` | 0% | `-` | Blocked on Tasks 1–5 |
+| **8** | E2E Integration, Final Audit & Hardware Smoke | `TODO` | 0% | `-` | Blocked on Tasks 6–7 |
+
+## Active Environment Blockers
+- **Local Toolchain Missing:** Host only has SapMachine JRE 11 (missing JDK 17, Android SDK 35, and local `gradle` CLI). All JVM unit tests run in `.github/workflows/android-ci.yml` on push/PR.

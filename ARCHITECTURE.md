@@ -1,0 +1,66 @@
+# CamFlow Architecture
+
+## 4-Tier System Overview
+
+```text
++-------------------------------------------------------------------+
+| Tier 4: UI Layer (Jetpack Compose + Material 3 + 3-Theme Tokens)  |
+|  feature/login | feature/dashboard | feature/preview |            |
+|  feature/gallery | feature/settings                               |
++---------------------------------+---------------------------------+
+                                  | StateFlow / Intent
++---------------------------------v---------------------------------+
+| Tier 3: Domain & Orchestration                                    |
+|  EventStorageManager (4-state Cache/Trash + Select-by-Date)       |
+|  DisplayStateBroadcaster | QuickEditController | QueueCoordinator |
++---------+-----------------------+-----------------------+---------+
+          |                       |                       |
++---------v---------+   +---------v---------+   +---------v---------+
+| Tier 2: Pipelines |   | Tier 2: Data/WAL  |   | Tier 2: Display   |
+|  core/hardware    |   |  core/data/db     |   |  core/display     |
+|  (USB PTP JPG)    |   |  (Room WAL, DAOs) |   |  (Ktor WS :8080,  |
+|  core/imaging     |   |  core/data/prefs  |   |   HDMI Present.)  |
+|  (Resize/LUT/WM)  |   |  (DataStore)      |   |                   |
+|  core/upload      |   |                   |   |                   |
+|  (Drive 3-FIFO)   |   |                   |   |                   |
++---------+---------+   +---------+---------+   +---------+---------+
+          |                       |                       |
++---------v-----------------------v-----------------------v---------+
+| Tier 1: Platform & OS Services (Android 8–15, minSdk 26/target 35)|
+|  UsbManager | connectedDevice FGS | WorkManager | Credential Mgr  |
+|  Internal filesDir / cacheDir | SQLite WAL (camflow.db)           |
++-------------------------------------------------------------------+
+```
+
+## Package Boundaries & Layer Contracts
+- `com.camflow.core.theme`: Immutable 3-theme color tokens (`AppThemeMode`, `CamFlowColors`), typography (`Inter` + `JetBrains Mono` `tnum`), `CamFlowTheme`. No data or hardware imports.
+- `com.camflow.core.data.prefs`: `SettingsDataStore` (`AppSettings`, `UploadMode`, `ResizeProfile`, `DisplayMode`, `WatermarkPosition`).
+- `com.camflow.core.data.db`: Room WAL database (`CamFlowDatabase`), entities (`EventFolderEntity`, `PhotoItemEntity`, `PresetEntity`), `StorageBreakdown`, DAOs (`EventDao`, `PhotoDao`, `PresetDao`), `CamFlowTypeConverters`. Zero UI/hardware imports.
+- `com.camflow.core.data.storage`: `EventStorageManager` — single owner of local file deletion, 4-state transitions, Select-by-Date filtering, 24h Trash purge, and guarded `VACUUM`.
+- `com.camflow.core.hardware` *(Task 2)*: USB-C OTG PTP parser & MSC/MTP monitor.
+- `com.camflow.core.imaging` *(Task 2/5)*: Fast 2048px Q85 export, non-destructive watermark, `.xmp`/`.cube` LUT & crop engine, ZXing QR generator.
+- `com.camflow.core.upload` *(Task 3)*: Drive OAuth, 1× folder permission, `Semaphore(3)` FIFO resumable upload in `connectedDevice` FGS, `WorkManager` retry.
+- `com.camflow.core.display` *(Task 4)*: Ktor CIO WebSocket server (`:8080`), HDMI `Presentation` backup, `DisplayStateBroadcaster`.
+- `com.camflow.feature.*` *(Task 6–7)*: Compose screens observing `StateFlow` only; zero direct SQL/file I/O.
+
+## Async Capture → Fork → Preview / Upload Pipeline
+```text
+Camera (USB-C OTG PTP)
+  └─> UsbPtpEngine (skip RAW; ObjectAdded -> GetObjectInfo -> GetObject JPG)
+        ├─> Save full JPG to filesDir + generate ~40 KB thumb in cacheDir
+        ├─> Parse EXIF DateTimeOriginal -> captureDateKey (YYYY-MM-DD)
+        ├─> Insert PhotoItemEntity (Room WAL, LOCAL_FULL)
+        │
+        ├─[Fork A: Local Instant UI]──> Live Preview / Unreviewed Filmstrip / Local WS Display
+        └─[Fork B: Cloud Queue]───────> FastExport (2048px Q85 + optional LUT/Watermark)
+                                          └─> Semaphore(3) FIFO Resumable Upload (connectedDevice FGS)
+                                                └─> Update driveFileId/driveFileUrl + Push QR to Display
+```
+
+## Room SQLite Schema (`camflow.db`, WAL Mode, v1)
+- **Journal Mode:** `JournalMode.WRITE_AHEAD_LOGGING`, `exportSchema = true`, NO `fallbackToDestructiveMigration()`.
+- **`event_folders`:** `id (PK)`, `name`, `driveFolderId`, `driveFolderUrl`, `isLocked`, `createdAtMillis`.
+- **`photos`:** `id (PK)`, `eventId (FK -> event_folders CASCADE)`, `fileName`, `captureDateKey`, `localFullPath`, `thumbPath`, `fullFileSizeBytes`, `thumbFileSizeBytes`, `exifJson`, `uploadStatus`, `localState`, `isStarred`, `editRecipeJson`, `uploadSessionUri`, `uploadedBytes`, `driveFileId`, `driveFileUrl`, `retryCount`, `lastError`, `trashedAtMillis`, `createdAtMillis`. **Zero BLOB columns.**
+  - Indices: `(captureDateKey)`, `(eventId)`, `(uploadStatus, localState)`.
+- **`presets`:** `id (PK)`, `name`, `type (XMP_BASIC | CUBE_LUT)`, `filePath`, `parsedParamsJson`, `createdAtMillis`.
+- **4 `LocalStorageState` values:** `LOCAL_FULL`, `KEPT_PINNED`, `THUMB_ONLY`, `LOCAL_TRASH`.
