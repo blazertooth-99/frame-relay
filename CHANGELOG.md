@@ -7,7 +7,7 @@ All notable changes to FrameRelay (`frame-relay`) follow [Keep a Changelog](http
 ### Release Summary
 FrameRelay `v1.0.0-mvp` locks Tasks 1–8 end-to-end: Android 15 `connectedDevice` USB-C OTG PTP JPG-only ingestion, Room WAL 4-state Cache/Trash & Select-by-Date storage safety, Google Drive 3-slot FIFO resumable upload with 1× folder-level sharing, Ktor CIO `:8080` WebSocket + HDMI `Presentation` external display (`#FFFFFF` QR), isolated non-destructive Quick Edit (`.xmp`, `.cube` 3D LUT, 5 Crop ratios), and 3-theme pro-camera Compose UI (`#1`–`#5`), backed by 132 pure-JVM unit + E2E tests and physical `HARDWARE_SMOKE_TEST.md`.
 
-### Task 8 — E2E Integration Suite, Whole-Branch Audit & Hardware Smoke Test
+### Task 8 — E2E Integration Suite, Whole-Branch Audit & Hardware Smoke Test (`a9c174a`)
 - Added `app/src/test/java/com/camflow/e2e/InMemoryFrameRelayDb.kt` (SQL-faithful pure-JVM `EventDao`/`PhotoDao`/`PresetDao`) and `FrameRelayEndToEndIntegrationTest.kt` (9 pure-JVM E2E integration tests covering Happy Path `Auto All`, `AUTO_ALL`/`STARRED_ONLY`/`MANUAL_ONLY` sync, Offline Tether Mode, and failure/recovery scenarios F1–F6 across real `UsbPtpEngine`, `MockWebServer`, Ktor CIO `LocalDisplayServer`, `EventStorageManager`, `QuickEditProcessor`, `LivePreviewViewModel`, and `GalleryViewModel`).
 - Added field-ready physical test matrix `docs/HARDWARE_SMOKE_TEST.md` (Android 14/15 + Sony/Canon/Nikon/Fujifilm MSC->MTP setup + 6-scenario Pass/Fail checklist).
 - Updated `.github/workflows/android-ci.yml` (`android-verify` job) to execute `testDebugUnitTest`, `assembleDebug`, and `lintDebug` on push/PR.
