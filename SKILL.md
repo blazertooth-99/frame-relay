@@ -1,9 +1,9 @@
 ---
 name: camflow-android-dev
-description: Panduan permanen arsitektur, design system pro-kamera, aturan pipeline USB-to-Drive, manajemen cache/trash, dan standar Git/Docs untuk pengembangan & pemeliharaan lanjutan aplikasi CamFlow Android (Kotlin + Jetpack Compose).
+description: Panduan permanen arsitektur, design system pro-kamera, aturan pipeline USB-to-Drive, manajemen cache/trash, dan standar Git/Docs untuk pengembangan & pemeliharaan lanjutan aplikasi FrameRelay Android (Kotlin + Jetpack Compose).
 ---
 
-# CamFlow — Next Development Skill & Engineering Guardrails
+# FrameRelay — Next Development Skill & Engineering Guardrails
 
 Baca file ini **sebelum menulis atau mengubah satu baris kode pun** di sesi pengembangan lanjutan.
 
@@ -65,8 +65,12 @@ Setiap perubahan fitur di masa depan **DILARANG** melanggar 7 aturan inti beriku
 * Sembunyikan panel QR secara otomatis saat mode Offline (foto melebar 100%); di mode Manual/Starred, update layar eksternal hanya setelah foto disetujui/di-push.
 * Endpoint `/api/photo/{id}` wajib memvalidasi canonical path terhadap `allowedRoots` (`filesDir`, `cacheDir`) dan menolak `LOCAL_TRASH`/`REJECTED`.
 
-### F. Quick Edit Non-Destructive (`.xmp`, `.cube` 3D LUT, Crop)
-* Proses edit & LUT GPU harus selalu non-destructive terhadap file JPG lokal sumber, dan tidak boleh memblokir *capture thread* USB maupun *Unreviewed Filmstrip*.
+### F. Quick Edit Non-Destructive (`com.camflow.core.edit` — `.xmp`, `.cube` 3D LUT, Crop)
+* Proses edit & LUT GPU harus selalu non-destructive terhadap file JPG lokal sumber (`PhotoItemEntity.editRecipeJson` metadata-only; zero schema change), dan berjalan di dispatcher terisolasi (`Dispatchers.Default.limitedParallelism(2)`) agar tidak memblokir *capture thread* USB maupun *Unreviewed Filmstrip*.
+* `XmpBasicParser` wajib membatasi pembacaan ke namespace Camera Raw (`crs:`) pada direct child `<rdf:Description>` dari `<rdf:RDF>` (mencegah kolisi `exif:*` dan nested `<crs:Look>`).
+* `GpuLutRenderer` wajib membatasi `EGL14.eglTerminate(EGL_DEFAULT_DISPLAY)` hanya saat `displayInitialized == true` (mencegah refcount underflow HWUI/Compose) dan menyediakan *deterministic CPU strip fallback*.
+* Foto tanpa edit (`recipe == null || recipe.isIdentity`) wajib melewati tahap edit (*zero-overhead passthrough*).
+* **Branding vs Internal IDs:** Nama user-facing resmi adalah **FrameRelay** (`strings.xml`, External Display, FGS notification); pertahankan `namespace`/`applicationId` (`com.camflow`) & `camflow.db` selama sprint aktif.
 
 ---
 

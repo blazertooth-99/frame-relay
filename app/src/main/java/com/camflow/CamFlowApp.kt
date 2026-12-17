@@ -7,6 +7,8 @@ import com.camflow.core.data.storage.EventStorageManager
 import com.camflow.core.display.DisplayStateBroadcaster
 import com.camflow.core.display.HdmiPresentationManager
 import com.camflow.core.display.LocalDisplayServer
+import com.camflow.core.edit.EditPresetManager
+import com.camflow.core.edit.QuickEditProcessor
 import com.camflow.core.imaging.FastExportPipeline
 import com.camflow.core.imaging.WatermarkConfig
 import com.camflow.core.upload.DriveApiClient
@@ -55,6 +57,20 @@ class CamFlowApp : Application() {
         FastExportPipeline()
     }
 
+    val editPresetManager: EditPresetManager by lazy {
+        EditPresetManager(
+            presetDao = database.presetDao(),
+            photoDao = database.photoDao(),
+            presetsDir = File(filesDir, "presets"),
+        )
+    }
+
+    val quickEditProcessor: QuickEditProcessor by lazy {
+        QuickEditProcessor(
+            lutLoader = { presetId -> editPresetManager.loadCubeLut(presetId) },
+        )
+    }
+
     val uploadScope: CoroutineScope by lazy {
         CoroutineScope(SupervisorJob() + Dispatchers.IO)
     }
@@ -93,7 +109,8 @@ class CamFlowApp : Application() {
                     "Photo ${photo.id} has no localFullPath for export"
                 }
                 val exportDir = File(cacheDir, "exports/photo_${photo.id}")
-                fastExportPipeline.exportForUpload(
+                quickEditProcessor.exportWithRecipe(
+                    pipeline = fastExportPipeline,
                     originalFile = File(sourcePath),
                     exportDir = exportDir,
                     resizeProfile = settings.resizeProfile,
@@ -103,6 +120,7 @@ class CamFlowApp : Application() {
                         position = settings.watermarkPosition,
                         opacity = settings.watermarkOpacity,
                     ),
+                    recipeJson = photo.editRecipeJson,
                 )
             },
             onScheduleWorkFallback = {

@@ -1,4 +1,4 @@
-# CamFlow Implementation Spec
+# FrameRelay Implementation Spec
 
 ## Task 1: Context Bootstrap, Scaffold, 3-Theme & Room DB (WAL)
 
@@ -80,7 +80,7 @@ PENDING (createdAtMillis ASC)
       └─[IO / 429 / 5xx]────> FAILED (keep sessionUri+offset) + IMMEDIATE slot release
                                └─> async backoff outside semaphore (5s -> 15s -> 30s) + RetryUploadWorker
 ```
-- `TetherForegroundService`: declared `android:foregroundServiceType="connectedDevice"` (NEVER `dataSync`), started via `ServiceCompat.startForeground(..., FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)`, channel `"camflow_tether_channel"`, live text `"CamFlow Tether · X uploading · Y pending"`. On USB unplug, stops foreground and enqueues `RetryUploadWorker` if pending/failed/uploading > 0.
+- `TetherForegroundService`: declared `android:foregroundServiceType="connectedDevice"` (NEVER `dataSync`), started via `ServiceCompat.startForeground(..., FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)`, channel `"camflow_tether_channel"`, live text `"FrameRelay Tether · X uploading · Y pending"`. On USB unplug, stops foreground and enqueues `RetryUploadWorker` if pending/failed/uploading > 0.
 - `RetryUploadWorker` (`CoroutineWorker`): unique work `"camflow_retry_uploads"`, `ExistingWorkPolicy.KEEP`, `NetworkType.CONNECTED`, recovers stuck `UPLOADING` rows, requeues `FAILED`, drains pool.
 
 ## Task 4: External Display Engine (WebSocket + HDMI)
@@ -107,3 +107,23 @@ PENDING (createdAtMillis ASC)
 ### 4.3 Wired HDMI Backup (`HdmiPresentationManager`)
 - Uses `DisplayManager` (`DISPLAY_CATEGORY_PRESENTATION`) + `WeakReference<Activity>` (`attachActivity`/`detachActivity`) so `CamFlowHdmiPresentation` holds a valid Activity window token without leaking Activities.
 - Main-thread-serialized lifecycle (`runOnMainThread`), `collectLatest` frame updates, IO-dispatched bounded `BitmapFactory` decode with `ExifInterface` orientation rotation/flip, `#FFFFFF` QR via `QrGenerator.generateBitmap`, and bitmap recycling + scope cancellation in `onStop()`.
+
+## Task 5: Quick Edit Engine Terisolasi & FrameRelay Branding
+
+### 5.1 Official Branding (`FrameRelay`)
+- Updated user-facing strings to **FrameRelay**: `strings.xml` (`app_name`), `ExternalDisplayHtml.kt` (`FrameRelay External Display`, `FRAMERELAY LIVE`, `FRAMERELAY`), and `TetherForegroundService.kt` (`FrameRelay USB Tether`, `FrameRelay Tether · ...`).
+- Internal identifiers (`namespace`, `applicationId`, `com.camflow.*`, `camflow.db`, `camflow_tether_channel`) intentionally preserved to prevent mid-sprint import churn or Room migration risk.
+
+### 5.2 Non-Destructive Recipe & Parsers (`core/edit`)
+- **Zero Room Schema Change:** Persists recipes into existing `PhotoItemEntity.editRecipeJson` via targeted atomic `PhotoDao.updateEditRecipe` / `updateEditRecipeBatch` (500-ID SQLite bind chunking) and stores imported `.xmp` / `.cube` presets in existing `PresetEntity` (`PresetDao`).
+- `EditRecipeModels` + pure-JVM `EditRecipeCodec`: `CropAspectRatio` (`ORIGINAL`, `4:5`, `9:16`, `1:1`, `16:9`), `NormalizedCropRect` (`0f..1f`), `XmpToneParams` (10 Lightroom/ACR Basic Panel parameters), `EditRecipe` (`isIdentity`, `normalized()`), RFC 8259 JSON encode/decode with strict 4-hex `\uXXXX` validation.
+- `XmpBasicParser`: XXE-safe XML parser matching Camera Raw namespace (`CAMERA_RAW_NS_URI` / `crs:` prefix) on direct `<rdf:RDF>` child `<rdf:Description>` elements only (ignores `exif:*` collisions and nested Lightroom 7.3+ `<crs:Look>` blocks). Supports attribute + child-element syntax, Kelvin (`5500K` neutral) & `IncrementalTemperature`/`IncrementalTint`, and enforces `MAX_XMP_FILE_BYTES`.
+- `CubeLutParser` + `CubeLutEvaluator`: Streaming `BufferedReader` parser for `17³` / `33³` / `65³` `.cube` 3D LUTs (handles `TITLE`, `DOMAIN_MIN`/`DOMAIN_MAX`, inline `#` comments, rejects `LUT_1D_SIZE`/truncated/extra/non-numeric rows) + deterministic CPU R-fastest trilinear sampler & 6-stage pro-camera tone math matching GLSL shader 1:1.
+
+### 5.3 GPU 3D LUT Renderer, Isolated Export Pipeline & Anti-OOM
+- `GpuLutRenderer`: Offscreen `EGL14` Pbuffer + `GLES30` `GL_TEXTURE_3D` (`GL_RGB8`, `GL_UNPACK_ALIGNMENT = 1`, `GL_LINEAR` half-texel inset) + `#version 300 es` shader combining XMP tone + 3D LUT blend (`0f..1f`). Tracks `displayInitialized` & `madeCurrent` for safe `EGL_DEFAULT_DISPLAY` refcount teardown; falls back automatically to 64-row strip `SoftwareQuickEditRenderer` when EGL/GLES30 is unavailable or image exceeds GPU texture limits.
+- `EditPresetManager`: Atomic `*.tmp` preset copy into `filesDir/presets`, DB-first `deletePreset` with canonical-path guard, `cacheEpoch`-versioned `Mutex`-guarded 4-entry LRU LUT cache, Copy/Paste/Reset Edit.
+- `QuickEditProcessor` + `FastExportPipeline`:
+  - Render order: `Source JPG (Read-Only)` -> `EXIF Orientation` -> `Crop/Ratio` -> `XMP Tone + 3D LUT` (on isolated `Dispatchers.Default.limitedParallelism(2)`) -> `Resize (2048px Q85)` -> `Watermark (Task 2)` -> `Atomic Output`.
+  - Anti-OOM for 33–45MP originals: `CropAndRatioEngine.computeSafeDecodeTargetEdge` computes safe pre-crop `inSampleSize` target (capped at `4096px`) before allocating `Bitmap`.
+  - Zero-overhead passthrough when `recipe == null || recipe.isIdentity` (including deleted `lutPresetId` with neutral tone & no crop).

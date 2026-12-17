@@ -1,4 +1,4 @@
-# CamFlow Directory Structure
+# FrameRelay Directory Structure
 
 ```text
 frame-relay/
@@ -30,8 +30,17 @@ frame-relay/
         │   │   ├── values/strings.xml          # App name string resource
         │   │   └── xml/usb_device_filter.xml   # PTP class 6 + Sony/Canon/Nikon/Fujifilm USB VIDs
         │   └── java/com/camflow/
-        │       ├── CamFlowApp.kt               # Application entry holding Room DB, Settings, Storage, Upload & Display
+        │       ├── CamFlowApp.kt               # Application entry holding Room DB, Settings, Storage, Upload, Display & QuickEdit
         │       └── core/
+        │           ├── edit/
+        │           │   ├── EditRecipeModels.kt         # CropAspectRatio, NormalizedCropRect, XmpToneParams & EditRecipe
+        │           │   ├── EditRecipeCodec.kt          # Pure-JVM RFC 8259 EditRecipe/XmpToneParams JSON codec (strict \uXXXX)
+        │           │   ├── XmpBasicParser.kt           # XXE-safe Lightroom/ACR .xmp parser (crs-scoped, top-level rdf:Description)
+        │           │   ├── CubeLutParser.kt            # Streaming 17/33/65 .cube 3D LUT parser & deterministic CPU CubeLutEvaluator
+        │           │   ├── CropAndRatioEngine.kt       # 5-ratio crop math, anti-OOM computeSafeDecodeTargetEdge & Bitmap crop
+        │           │   ├── GpuLutRenderer.kt           # Offscreen EGL14/GLES30 GL_TEXTURE_3D shader & 64-row strip CPU fallback
+        │           │   ├── EditPresetManager.kt        # Room PresetDao/PhotoDao import, cacheEpoch LRU LUT cache, Copy/Paste/Reset
+        │           │   └── QuickEditProcessor.kt       # Isolated limitedParallelism(2) edit pipeline & zero-overhead passthrough
         │           ├── display/
         │           │   ├── DisplayModels.kt            # DisplaySyncMode, DisplayQrStatus, Frame/Server/HDMI StateFlow models
         │           │   ├── DisplayJsonCodec.kt         # Pure-JVM RFC 8259 JSON codec, StrictJsonObjectValidator & ZXing SVG QR
@@ -85,6 +94,11 @@ frame-relay/
             │   └── PtpEngineAndFilterTest.kt           # Verifies PTP codec, RAW filter, vendor profiles, MSC/PTP & 50+50 burst
             ├── imaging/
             │   └── ExportMathAndQrTest.kt              # Verifies EXIF date/JSON, resize math, 5-pos watermark rect, QR & MD5
+            ├── edit/
+            │   ├── XmpBasicParserTest.kt               # Valid/child/partial/corrupt/XXE/exif-collision/nested-Look XMP tests
+            │   ├── CubeLutParserTest.kt                # 17^3/33^3, custom domain, inline #, trilinear blend & invalid .cube tests
+            │   ├── CropAndRatioEngineTest.kt           # 5 ratios (6000x4000 & 4000x6000), 45MP anti-OOM & EditRecipeCodec tests
+            │   └── EditPresetManagerAndPipelineTest.kt # Room import/rollback/delete, 1050-ID paste, non-destructive hash & passthrough
             ├── display/
             │   ├── DisplayStateBroadcasterTest.kt      # Sync modes (AUTO/STARRED/MANUAL), Offline QR hide, malformed EXIF & SVG QR
             │   └── LocalDisplayServerTest.kt           # Live Ktor CIO + OkHttp WS broadcast, multi-client, path traversal 403 & QR SVG

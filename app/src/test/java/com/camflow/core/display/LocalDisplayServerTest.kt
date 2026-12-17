@@ -125,6 +125,9 @@ class LocalDisplayServerTest {
         client.newCall(htmlRequest).execute().use { response ->
             assertEquals(200, response.code)
             val body = response.body?.string().orEmpty()
+            assertTrue(body.contains("<title>FrameRelay External Display</title>"))
+            assertTrue(body.contains("FRAMERELAY LIVE"))
+            assertTrue(body.contains(">FRAMERELAY<"))
             assertTrue(body.contains("65fr 35fr"))
             assertTrue(body.contains("#FFFFFF"))
             assertTrue(body.contains("const RECONNECT_DELAY_MS = 3000;"))

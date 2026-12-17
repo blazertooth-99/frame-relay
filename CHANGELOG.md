@@ -1,8 +1,23 @@
 # Changelog
 
-All notable changes to CamFlow (`frame-relay`) follow [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+All notable changes to FrameRelay (`frame-relay`) follow [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
+
+### Task 5 — Isolated Non-Destructive Quick Edit Engine & FrameRelay Branding
+- Updated official user-facing brand to **FrameRelay** across `strings.xml`, `ExternalDisplayHtml.kt`, `TetherForegroundService.kt`, and project docs while preserving internal `com.camflow` package/`camflow.db` contracts.
+- Added targeted atomic `PhotoDao.updateEditRecipe` and `updateEditRecipeBatch` queries (zero Room schema migration needed; uses existing `PhotoItemEntity.editRecipeJson` and `PresetEntity`).
+- Added `core/edit/` non-destructive Quick Edit engine (`EditRecipeModels.kt`, pure-JVM `EditRecipeCodec.kt`, XXE-safe `XmpBasicParser.kt`, streaming `CubeLutParser.kt` + deterministic `CubeLutEvaluator`, `CropAndRatioEngine.kt` with 5 ratios & anti-OOM `computeSafeDecodeTargetEdge`, OpenGL ES 3.0 `GpuLutRenderer.kt` + 64-row strip `SoftwareQuickEditRenderer`, Room-backed `EditPresetManager.kt` with LRU LUT cache & Copy/Paste/Reset, and isolated `QuickEditProcessor.kt` on `Dispatchers.Default.limitedParallelism(2)`).
+- Extended `FastExportPipeline.exportForUpload` with backward-compatible `decodeMaxEdgePx` + `suspendTransform` hooks and wired `editPresetManager` + `quickEditProcessor` into `CamFlowApp.kt` (zero-overhead passthrough for unedited photos).
+- Added pure-JVM JUnit 5 + MockK test suites (`XmpBasicParserTest.kt`: 6 tests, `CubeLutParserTest.kt`: 5 tests, `CropAndRatioEngineTest.kt`: 4 tests, `EditPresetManagerAndPipelineTest.kt`: 4 tests; 19 tests total).
+
+### Code Review Notes (Task 5)
+- **IMPORTANT (`XmpBasicParser.kt`):** Enforced `if (!isCameraRawNs) return` before attribute matching so non-`crs` attributes (`exif:Saturation="Normal"`, `exifEX:Temperature="25.0"`) never collide/fail, and restricted `<rdf:Description>` scanning to direct children of `<rdf:RDF>` so nested Lightroom 7.3+ `<crs:Look>` blocks cannot overwrite Basic Panel tone.
+- **IMPORTANT (`EditPresetManager.kt`):** Rethrew `CancellationException` explicitly with `inserted` rollback guard (preventing post-commit preset file deletion), moved `lutCache` write strictly after `presetDao.insert`, and added `cacheEpoch` + DB-first `deletePreset` eviction to eliminate `loadCubeLut`/`deletePreset` stale-cache resurrection races.
+- **IMPORTANT (`GpuLutRenderer.kt`):** Added `displayInitialized` & `madeCurrent` flags gating `glDelete*`, `eglMakeCurrent(NO_SURFACE)`, and `eglTerminate(EGL_DEFAULT_DISPLAY)` to prevent Android shared-EGL refcount underflow; added `if (program == 0) return null` guard.
+- **MINOR (`QuickEditProcessor.kt`, `CubeLutParser.kt`, `EditPresetManager.kt`, `EditRecipeCodec.kt`, `XmpBasicParser.kt`):** Enabled zero-overhead passthrough when a deleted `lutPresetId` resolves to `null` with neutral tone/no crop; removed redundant `@OptIn(ExperimentalCoroutinesApi::class)`; handled inline `#` comments in `.cube` size/RGB rows; fixed concurrent `presetsDir.mkdirs()` TOCTOU; enforced strict 4-hex `\uXXXX` validation and `MAX_XMP_FILE_BYTES` on `parse(String)`.
+- **MINOR (`TetherForegroundService.kt`, `FifoUploadCoordinatorTest.kt`):** Aligned foreground notification user-facing text to `FrameRelay USB Tether` / `FrameRelay Tether` (internal channel/action IDs unchanged) and updated unit test assertion.
+- **Tests (`com.camflow.core.edit`):** Added regression tests for `exif:*` namespace collision, nested `<crs:Look>`, inline `.cube` `#` comments, `"\u+041"` malformed escape, DB-insert orphan file cleanup, missing `sourcePhotoId` copy-paste failure, `loadCubeLut` null after delete, and deleted-LUT zero-overhead passthrough.
 
 ### Task 4 — External Display Engine (WebSocket + HDMI) (`c555d86`)
 - Added `core/display/` models & reactive broadcaster (`DisplayModels.kt`, `DisplayStateBroadcaster.kt`, `LocalNetworkAddressResolver.kt`) enforcing Offline Tether QR hiding, `AUTO_ALL` / `STARRED_ONLY` / `MANUAL_ONLY` sync rules, `LOCAL_TRASH`/`REJECTED` display clearing, and `photoVersion` cache-busting.

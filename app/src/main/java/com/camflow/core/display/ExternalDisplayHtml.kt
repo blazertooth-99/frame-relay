@@ -20,7 +20,7 @@ object ExternalDisplayHtml {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>CamFlow External Display</title>
+<title>FrameRelay External Display</title>
 <style>
   :root {
     --bg-canvas: #18181B;
@@ -384,7 +384,7 @@ object ExternalDisplayHtml {
     <div class="canvas-frame">
       <img id="photo-img" alt="Live tethered camera photograph">
       <div id="idle-state" class="idle-state">
-        <div class="idle-badge">CAMFLOW LIVE</div>
+        <div class="idle-badge">FRAMERELAY LIVE</div>
         <div class="idle-title">Ready for capture</div>
         <div id="idle-sub" class="idle-sub">Waiting for camera shutter</div>
       </div>
@@ -400,7 +400,7 @@ object ExternalDisplayHtml {
 
   <aside class="qr-panel" aria-label="Download QR code">
     <div class="qr-header">
-      <span class="qr-brand">CAMFLOW</span>
+      <span class="qr-brand">FRAMERELAY</span>
       <span id="qr-tag" class="qr-tag">IDLE</span>
     </div>
     <div class="qr-body">

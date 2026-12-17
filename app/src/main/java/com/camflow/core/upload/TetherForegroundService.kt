@@ -152,8 +152,8 @@ class TetherForegroundService : Service() {
     companion object {
         const val CHANNEL_ID: String = "camflow_tether_channel"
         const val NOTIFICATION_ID: Int = 3001
-        private const val CHANNEL_NAME = "CamFlow USB Tether"
-        private const val NOTIFICATION_TITLE = "CamFlow Tether"
+        private const val CHANNEL_NAME = "FrameRelay USB Tether"
+        private const val NOTIFICATION_TITLE = "FrameRelay Tether"
 
         const val ACTION_START_TETHER: String = "com.camflow.action.START_TETHER"
         const val ACTION_UPDATE_STATUS: String = "com.camflow.action.UPDATE_TETHER_STATUS"
@@ -164,7 +164,7 @@ class TetherForegroundService : Service() {
         const val EXTRA_PENDING_COUNT: String = "extra_pending_count"
 
         fun formatNotificationText(uploadingCount: Int, pendingCount: Int): String =
-            "CamFlow Tether · $uploadingCount uploading · $pendingCount pending"
+            "FrameRelay Tether · $uploadingCount uploading · $pendingCount pending"
 
         fun start(context: Context, uploadingCount: Int = 0, pendingCount: Int = 0) {
             val appContext = context.applicationContext ?: context

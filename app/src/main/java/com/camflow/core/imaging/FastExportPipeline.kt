@@ -36,14 +36,18 @@ class FastExportPipeline(
         resizeProfile: ResizeProfile,
         watermarkConfig: WatermarkConfig = WatermarkConfig(),
         optionalTransform: ((Bitmap) -> Bitmap)? = null,
+        decodeMaxEdgePx: Int? = null,
+        suspendTransform: (suspend (Bitmap) -> Bitmap)? = null,
     ): ExportResult = withContext(ioDispatcher) {
         require(originalFile.exists() && originalFile.isFile) {
             "Original file does not exist: ${originalFile.absolutePath}"
         }
         if (!exportDir.exists()) exportDir.mkdirs()
 
-        // When optionalTransform is absent, safely downsample during decode to cap peak memory.
-        val decodeTargetEdge = if (optionalTransform == null) resizeProfile.maxEdgePx else null
+        // When no transform is attached, downsample during decode; callers with transforms
+        // may also supply decodeMaxEdgePx to avoid 33-45MP OOM while preserving crop sharpness.
+        val hasTransform = optionalTransform != null || suspendTransform != null
+        val decodeTargetEdge = decodeMaxEdgePx ?: if (!hasTransform) resizeProfile.maxEdgePx else null
         var current = decodeOrientedBitmap(originalFile, targetMaxEdgePx = decodeTargetEdge)
             ?: throw IllegalStateException("Failed to decode image: ${originalFile.absolutePath}")
 
@@ -57,6 +61,16 @@ class FastExportPipeline(
         try {
             if (optionalTransform != null) {
                 val transformed = optionalTransform(current)
+                if (transformed !== current) {
+                    if (!current.isRecycled) {
+                        current.recycle()
+                    }
+                    current = transformed
+                }
+            }
+
+            if (suspendTransform != null) {
+                val transformed = suspendTransform(current)
                 if (transformed !== current) {
                     if (!current.isRecycled) {
                         current.recycle()
@@ -165,6 +179,33 @@ class FastExportPipeline(
             }
         }
         thumbFile
+    }
+
+    suspend fun readOrientedDimensions(file: File): IntSize? = withContext(ioDispatcher) {
+        if (!file.exists() || !file.isFile) return@withContext null
+        val boundsOptions = BitmapFactory.Options().apply {
+            inJustDecodeBounds = true
+        }
+        BitmapFactory.decodeFile(file.absolutePath, boundsOptions)
+        val rawW = boundsOptions.outWidth
+        val rawH = boundsOptions.outHeight
+        if (rawW <= 0 || rawH <= 0) return@withContext null
+
+        val orientation = runCatching {
+            ExifInterface(file.absolutePath).getAttributeInt(
+                ExifInterface.TAG_ORIENTATION,
+                ExifInterface.ORIENTATION_NORMAL,
+            )
+        }.getOrDefault(ExifInterface.ORIENTATION_NORMAL)
+
+        when (orientation) {
+            ExifInterface.ORIENTATION_ROTATE_90,
+            ExifInterface.ORIENTATION_ROTATE_270,
+            ExifInterface.ORIENTATION_TRANSPOSE,
+            ExifInterface.ORIENTATION_TRANSVERSE,
+            -> IntSize(width = rawH, height = rawW)
+            else -> IntSize(width = rawW, height = rawH)
+        }
     }
 
     private fun decodeOrientedBitmap(file: File, targetMaxEdgePx: Int?): Bitmap? {

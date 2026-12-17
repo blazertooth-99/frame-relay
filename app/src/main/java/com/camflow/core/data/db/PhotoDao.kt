@@ -267,6 +267,13 @@ interface PhotoDao {
     )
     suspend fun recoverStuckUploadingToPending(): Int
 
+    // Targeted atomic Quick Edit mutations (never overwrite localState, uploadStatus, isStarred, or trashedAtMillis)
+    @Query("UPDATE photos SET editRecipeJson = :editRecipeJson WHERE id = :photoId")
+    suspend fun updateEditRecipe(photoId: Long, editRecipeJson: String?): Int
+
+    @Query("UPDATE photos SET editRecipeJson = :editRecipeJson WHERE id IN (:photoIds)")
+    suspend fun updateEditRecipeBatch(photoIds: List<Long>, editRecipeJson: String?): Int
+
     @Query(
         """
         SELECT * FROM photos

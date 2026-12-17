@@ -383,7 +383,7 @@ class FifoUploadCoordinatorTest {
     @Test
     fun `tether notification text format and stuck upload crash recovery`(@TempDir tempDir: Path) = runTest {
         assertEquals(
-            "CamFlow Tether · 2 uploading · 5 pending",
+            "FrameRelay Tether · 2 uploading · 5 pending",
             TetherForegroundService.formatNotificationText(uploadingCount = 2, pendingCount = 5),
         )
 
