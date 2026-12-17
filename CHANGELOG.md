@@ -4,7 +4,7 @@ All notable changes to CamFlow (`frame-relay`) follow [Keep a Changelog](https:/
 
 ## [Unreleased]
 
-### Task 2 — USB-C OTG PTP Engine & Fast Export Pipeline
+### Task 2 — USB-C OTG PTP Engine & Fast Export Pipeline (`b064ba4`)
 - Added pure-JVM PTP protocol layer (`PtpConstants.kt`, `CameraVendorProfile.kt`, `PtpPacketCodec.kt`, `PtpFormatFilter.kt`) with little-endian `ByteBuffer` encoding/decoding, UTF-16LE `ObjectInfo` filename parsing, Sony/Canon/Nikon/Fujifilm quirk profiles, and strict JPG-only pre-transfer RAW/video rejection.
 - Added `ExifDateExtractor.kt` (`DateTimeOriginal` -> `YYYY-MM-DD` with epoch fallback and pure-JVM escaped JSON) and `UsbDeviceMonitor.kt` (MSC vs MTP/PTP interface class detector, `StateFlow<CameraConnectionState>`, `RECEIVER_NOT_EXPORTED` receiver, explicit-package `FLAG_MUTABLE` USB permission intent).
 - Added `UsbPtpEngine.kt` (`PtpTransport` boundary, multi-packet `UsbBulkPtpTransport`, atomic `*.tmp` file writes on `ioDispatcher`, `SharedFlow<CapturedPhotoEvent>`, vendor-paced capture loop).
