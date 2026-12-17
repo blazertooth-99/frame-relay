@@ -18,12 +18,12 @@
         android:supportsRtl="true">
 
         <!--
-            Task 3: Register TetherForegroundService with android:foregroundServiceType="connectedDevice"
-            (Android 15 compliance: NEVER use dataSync as primary tether FGS due to 6h/24h quota).
-            <service
-                android:name=".core.upload.TetherForegroundService"
-                android:exported="false"
-                android:foregroundServiceType="connectedDevice" />
+            Android 15 compliance: strictly foregroundServiceType="connectedDevice" (NEVER dataSync).
+            Offline retries when USB disconnects are delegated to WorkManager (RetryUploadWorker).
         -->
+        <service
+            android:name=".core.upload.TetherForegroundService"
+            android:exported="false"
+            android:foregroundServiceType="connectedDevice" />
     </application>
 </manifest>

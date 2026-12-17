@@ -4,6 +4,19 @@ import android.app.Application
 import com.camflow.core.data.db.CamFlowDatabase
 import com.camflow.core.data.prefs.SettingsDataStore
 import com.camflow.core.data.storage.EventStorageManager
+import com.camflow.core.imaging.FastExportPipeline
+import com.camflow.core.imaging.WatermarkConfig
+import com.camflow.core.upload.DriveApiClient
+import com.camflow.core.upload.DriveAuthManager
+import com.camflow.core.upload.FifoUploadCoordinator
+import com.camflow.core.upload.ResumableUploader
+import com.camflow.core.upload.RetryUploadWorker
+import java.io.File
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.first
+import okhttp3.OkHttpClient
 
 class CamFlowApp : Application() {
 
@@ -17,5 +30,67 @@ class CamFlowApp : Application() {
 
     val storageManager: EventStorageManager by lazy {
         EventStorageManager.fromDatabase(database)
+    }
+
+    val okHttpClient: OkHttpClient by lazy {
+        OkHttpClient.Builder().build()
+    }
+
+    val driveAuthManager: DriveAuthManager by lazy {
+        DriveAuthManager(this)
+    }
+
+    val driveApiClient: DriveApiClient by lazy {
+        DriveApiClient(okHttpClient)
+    }
+
+    val resumableUploader: ResumableUploader by lazy {
+        ResumableUploader(okHttpClient)
+    }
+
+    val fastExportPipeline: FastExportPipeline by lazy {
+        FastExportPipeline()
+    }
+
+    val uploadScope: CoroutineScope by lazy {
+        CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    }
+
+    val uploadCoordinator: FifoUploadCoordinator by lazy {
+        FifoUploadCoordinator(
+            photoDao = database.photoDao(),
+            eventDao = database.eventDao(),
+            tokenProvider = driveAuthManager,
+            uploader = resumableUploader,
+            driveApiClient = driveApiClient,
+            scope = uploadScope,
+            exportForUpload = { photo ->
+                val settings = settingsDataStore.settingsFlow.first()
+                val sourcePath = requireNotNull(photo.localFullPath) {
+                    "Photo ${photo.id} has no localFullPath for export"
+                }
+                val exportDir = File(cacheDir, "exports/photo_${photo.id}")
+                fastExportPipeline.exportForUpload(
+                    originalFile = File(sourcePath),
+                    exportDir = exportDir,
+                    resizeProfile = settings.resizeProfile,
+                    watermarkConfig = WatermarkConfig(
+                        enabled = settings.watermarkEnabled,
+                        logoPath = settings.watermarkLogoPath,
+                        position = settings.watermarkPosition,
+                        opacity = settings.watermarkOpacity,
+                    ),
+                )
+            },
+            onScheduleWorkFallback = {
+                RetryUploadWorker.enqueue(this)
+            },
+            deleteTempExportFile = { file ->
+                runCatching {
+                    file.delete()
+                    file.parentFile?.takeIf { it.name.startsWith("photo_") }?.delete()
+                }
+            },
+        )
     }
 }

@@ -56,3 +56,29 @@ Interrupt IN (ObjectAdded 0x4002) -> decodeObjectAddedHandle
 - `WatermarkRenderer.applyWatermark` copies source into a fresh `ARGB_8888` mutable `Bitmap` (original file & bitmap untouched).
 - `FastExportPipeline.exportForUpload` runs on `ioDispatcher`: downsampled EXIF-oriented decode -> `optionalTransform` hook (Task 5 Quick Edit `.xmp`/`.cube`/Crop) -> resize -> optional watermark -> atomic `*.tmp` rename -> streaming MD5 hex -> explicit `Bitmap.recycle()` in `finally`. `generateThumbnail` creates fast ~40 KB thumbs (`360px Q75`).
 - `QrGenerator` (`encodeMatrix` pure-JVM + `generateBitmap` Android) uses ZXing `QRCodeWriter` (`ErrorCorrectionLevel.M`, `MARGIN = 2`) with locked `#FFFFFF` background and `#09090B` foreground.
+
+## Task 3: Google Drive OAuth & 3-Slot FIFO Resumable Upload
+
+### 3.1 Auth & Drive REST v3 (`DriveJsonCodec`, `DriveAuthManager`, `DriveApiClient`)
+- `DriveJsonCodec`: pure-JVM RFC 8259 JSON encoder + string-aware tokenizer (zero `org.json` dependency).
+- `DriveAuthManager` (`DriveTokenProvider`): AndroidX Credential Manager (`GetCredentialRequest` / `GetCustomCredentialOption`) scoped to `https://www.googleapis.com/auth/drive.file`, `applicationContext`-only (zero Activity leaks), `Mutex`-serialized `refreshAccessToken()`, `StateFlow<DriveAuthState>` (`SignedOut`, `SignedIn`, `OfflineMode`).
+- `DriveApiClient.createPublicEventFolder`: `POST /drive/v3/files?fields=id,webViewLink` (`application/vnd.google-apps.folder`) + **1×** `POST /drive/v3/files/{id}/permissions` (`{"role":"reader","type":"anyone"}`). Typed `DriveApiException` hierarchy (`Unauthorized`, `QuotaExceeded`, `RateLimited(retryAfterSeconds?)`, `TransientHttpError`, `PermanentHttpError`).
+
+### 3.2 Chunked Resumable Upload (`ResumableUploader`)
+- Default chunk `2 MiB` (`DEFAULT_CHUNK_BYTES`), min/step `256 KiB` (`MIN_CHUNK_BYTES`), streamed via `RandomAccessFile` (`FileSliceRequestBody`, zero full-file RAM buffering).
+- Protocol: `POST /upload/drive/v3/files?uploadType=resumable&fields=id,webViewLink,md5Checksum` -> save `Location` -> `PUT Content-Range: bytes start-end/total` (`308` persists confirmed `Range` offset after every chunk; `200`/`201` verifies case-insensitive `md5Checksum` vs local `md5Hex`, throwing `Md5MismatchException` on mismatch).
+- Resume on existing `uploadSessionUri`: `PUT Content-Range: bytes */total` (`Content-Length: 0`) -> `308` resumes from `Range` end + 1, `200`/`201` completes immediately, `404`/`410` initiates fresh session from byte 0. Zero `/permissions` calls per photo.
+
+### 3.3 3-Slot FIFO Pool, ConnectedDevice FGS & WorkManager Fallback
+```text
+PENDING (createdAtMillis ASC)
+  ──[Semaphore(3) + atomic PhotoDao.markUploading]──> UPLOADING
+      ├─[200/201 + MD5 OK]──> UPLOADED (clear sessionUri, invoke onPhotoUploaded for Task 4)
+      ├─[401]───────────────> 1× silent refreshAccessToken() -> retry OR pause(AuthExpired) + FAILED (0 retry burn)
+      ├─[403 QuotaExceeded]─> pause(DriveQuotaFull, autoCleanupSuppressed=true) + FAILED (0 retry burn)
+      ├─[MD5 mismatch]──────> FAILED (clear sessionUri/offset=0) + release slot + backoff + WorkManager
+      └─[IO / 429 / 5xx]────> FAILED (keep sessionUri+offset) + IMMEDIATE slot release
+                               └─> async backoff outside semaphore (5s -> 15s -> 30s) + RetryUploadWorker
+```
+- `TetherForegroundService`: declared `android:foregroundServiceType="connectedDevice"` (NEVER `dataSync`), started via `ServiceCompat.startForeground(..., FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)`, channel `"camflow_tether_channel"`, live text `"CamFlow Tether · X uploading · Y pending"`. On USB unplug, stops foreground and enqueues `RetryUploadWorker` if pending/failed/uploading > 0.
+- `RetryUploadWorker` (`CoroutineWorker`): unique work `"camflow_retry_uploads"`, `ExistingWorkPolicy.KEEP`, `NetworkType.CONNECTED`, recovers stuck `UPLOADING` rows, requeues `FAILED`, drains pool.

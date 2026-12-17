@@ -172,6 +172,110 @@ interface PhotoDao {
     @Query("SELECT COUNT(*) FROM photos WHERE uploadStatus = :status")
     suspend fun countByUploadStatus(status: UploadStatus): Int
 
+    // Targeted atomic upload-status mutations (never overwrite localState, isStarred, or trashedAtMillis)
+    @Query(
+        """
+        UPDATE photos
+        SET uploadStatus = 'UPLOADING',
+            lastError = NULL
+        WHERE id = :photoId
+          AND uploadStatus = 'PENDING'
+          AND localState NOT IN ('LOCAL_TRASH', 'THUMB_ONLY')
+        """,
+    )
+    suspend fun markUploading(photoId: Long): Int
+
+    @Query(
+        """
+        UPDATE photos
+        SET uploadSessionUri = :uploadSessionUri,
+            uploadedBytes = :uploadedBytes
+        WHERE id = :photoId
+        """,
+    )
+    suspend fun updateUploadProgress(
+        photoId: Long,
+        uploadSessionUri: String?,
+        uploadedBytes: Long,
+    ): Int
+
+    @Query(
+        """
+        UPDATE photos
+        SET uploadStatus = 'UPLOADED',
+            driveFileId = :driveFileId,
+            driveFileUrl = :driveFileUrl,
+            uploadedBytes = :uploadedBytes,
+            uploadSessionUri = NULL,
+            lastError = NULL
+        WHERE id = :photoId
+        """,
+    )
+    suspend fun markUploaded(
+        photoId: Long,
+        driveFileId: String,
+        driveFileUrl: String,
+        uploadedBytes: Long,
+    ): Int
+
+    @Query(
+        """
+        UPDATE photos
+        SET uploadStatus = 'FAILED',
+            uploadSessionUri = :uploadSessionUri,
+            uploadedBytes = :uploadedBytes,
+            retryCount = :retryCount,
+            lastError = :lastError
+        WHERE id = :photoId
+        """,
+    )
+    suspend fun markFailed(
+        photoId: Long,
+        uploadSessionUri: String?,
+        uploadedBytes: Long,
+        retryCount: Int,
+        lastError: String,
+    ): Int
+
+    @Query(
+        """
+        UPDATE photos
+        SET uploadStatus = 'PENDING'
+        WHERE id = :photoId
+          AND uploadStatus = 'FAILED'
+          AND localState NOT IN ('LOCAL_TRASH', 'THUMB_ONLY')
+        """,
+    )
+    suspend fun requeueFailedToPending(photoId: Long): Int
+
+    @Query(
+        """
+        UPDATE photos
+        SET uploadStatus = 'PENDING'
+        WHERE uploadStatus = 'FAILED'
+          AND localState NOT IN ('LOCAL_TRASH', 'THUMB_ONLY')
+        """,
+    )
+    suspend fun requeueAllFailedToPending(): Int
+
+    @Query(
+        """
+        UPDATE photos
+        SET uploadStatus = 'PENDING'
+        WHERE uploadStatus = 'UPLOADING'
+        """,
+    )
+    suspend fun recoverStuckUploadingToPending(): Int
+
+    @Query(
+        """
+        SELECT * FROM photos
+        WHERE uploadStatus = 'FAILED'
+        ORDER BY createdAtMillis ASC
+        """,
+    )
+    suspend fun getFailedPhotos(): List<PhotoItemEntity>
+
     @Query("DELETE FROM photos WHERE id = :photoId")
     suspend fun deleteById(photoId: Long): Int
 

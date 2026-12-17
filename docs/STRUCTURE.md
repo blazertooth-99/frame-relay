@@ -30,7 +30,7 @@ frame-relay/
         │   │   ├── values/strings.xml          # App name string resource
         │   │   └── xml/usb_device_filter.xml   # PTP class 6 + Sony/Canon/Nikon/Fujifilm USB VIDs
         │   └── java/com/camflow/
-        │       ├── CamFlowApp.kt               # Application entry holding Room DB, SettingsDataStore & EventStorageManager
+        │       ├── CamFlowApp.kt               # Application entry holding Room DB, Settings, Storage & UploadCoordinator
         │       └── core/
         │           ├── theme/
         │           │   ├── ColorTokens.kt      # AppThemeMode, CamFlowColors (3 palettes + immutable #FFFFFF QR)
@@ -49,6 +49,15 @@ frame-relay/
         │           │   ├── WatermarkRenderer.kt # Non-destructive ARGB_8888 bitmap watermark compositing
         │           │   ├── FastExportPipeline.kt # EXIF-oriented export (2048px Q85), Task 5 transform hook, MD5 & thumbs
         │           │   └── QrGenerator.kt      # Offline ZXing QR matrix & bitmap generator (#FFFFFF / #09090B locked)
+        │           ├── upload/
+        │           │   ├── DriveJsonCodec.kt   # Pure-JVM Drive v3 JSON encoder & string-aware key extractor (no org.json)
+        │           │   ├── DriveAuthManager.kt # Credential Manager OAuth (drive.file), DriveTokenProvider & OfflineMode
+        │           │   ├── DriveApiClient.kt   # OkHttp Drive v3 client: 1x folder permission & typed DriveApiException
+        │           │   ├── ResumableUploader.kt # DriveFileUploader & 2 MiB RandomAccessFile chunked resumable uploader + MD5
+        │           │   ├── UploadBackoffPolicy.kt # Exponential backoff schedule (5s -> 15s -> 30s cap)
+        │           │   ├── FifoUploadCoordinator.kt # Semaphore(3) FIFO pool, 401 refresh, 403 quota lock & Task 4 hook
+        │           │   ├── RetryUploadWorker.kt # WorkManager CONNECTED fallback worker (camflow_retry_uploads)
+        │           │   └── TetherForegroundService.kt # Android 15 connectedDevice FGS & live status notification
         │           └── data/
         │               ├── prefs/
         │               │   └── SettingsDataStore.kt    # Preferences DataStore for theme, upload/resize/display/watermark prefs
@@ -56,7 +65,7 @@ frame-relay/
         │               │   ├── Entities.kt             # EventFolderEntity, PhotoItemEntity (zero BLOBs), PresetEntity, StorageBreakdown
         │               │   ├── Converters.kt           # Room TypeConverters for UploadStatus, LocalStorageState, PresetType
         │               │   ├── EventDao.kt             # EventFolder CRUD & lock/Drive folder queries
-        │               │   ├── PhotoDao.kt             # FIFO queue, captureDateKey, 4-segment storage breakdown, Trash/Thumb queries
+        │               │   ├── PhotoDao.kt             # FIFO queue, atomic upload mutations, captureDateKey, 4-segment storage & Trash
         │               │   ├── PresetDao.kt            # .xmp / .cube preset persistence
         │               │   └── CamFlowDatabase.kt      # Room WAL database (exportSchema=true, no destructive migration, VACUUM helper)
         │               └── storage/
@@ -68,6 +77,9 @@ frame-relay/
             │   └── PtpEngineAndFilterTest.kt           # Verifies PTP codec, RAW filter, vendor profiles, MSC/PTP & 50+50 burst
             ├── imaging/
             │   └── ExportMathAndQrTest.kt              # Verifies EXIF date/JSON, resize math, 5-pos watermark rect, QR & MD5
+            ├── upload/
+            │   ├── ResumableUploaderAndApiTest.kt      # MockWebServer tests: 1x folder perm, 3-chunk upload, F3 drop/resume, MD5, 401/403/429
+            │   └── FifoUploadCoordinatorTest.kt        # Semaphore(3) FIFO, immediate slot release + backoff, 401 refresh, 403 quota lock, recovery
             └── data/storage/
                 └── EventStorageManagerTest.kt          # Verifies safety locks, pinned/locked/active immunity, THUMB_ONLY, 24h purge & VACUUM guard
 ```
