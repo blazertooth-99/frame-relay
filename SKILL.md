@@ -59,10 +59,11 @@ Setiap perubahan fitur di masa depan **DILARANG** melanggar 7 aturan inti beriku
 * Gunakan Resumable Upload (chunk `2–4 MB`) + *exponential backoff* (`5s → 15s → 30s`).
 * Profil kompresi export default: `2048px Q85` (~1.5 MB) + opsi Watermark non-destructive sebelum masuk antrean upload.
 
-### E. External Display Engine
-* Default: **Ktor Embedded WebSocket (`http://<ip>:8080`)** agar port USB-C bebas untuk Kamera + USB-C PD Hub. Backup: Android `Presentation` API (HDMI).
-* Layout Display: 65% area foto gelap + 35% panel QR putih murni (`#FFFFFF`) dengan *auto-reconnect* 3 detik.
-* Sembunyikan panel QR secara otomatis saat mode Offline; di mode Manual/Starred, update layar eksternal hanya setelah foto disetujui/di-push.
+### E. External Display Engine (`com.camflow.core.display`)
+* Default: **Ktor Embedded WebSocket (`http://<ip>:8080`)** agar port USB-C bebas untuk Kamera + USB-C PD Hub. Backup: Android `Presentation` API (HDMI) yang **wajib** memakai `Activity` window token via `WeakReference<Activity>` (dilarang `applicationContext.createDisplayContext()`).
+* Layout Display: 65% area foto gelap + 35% panel QR putih murni (`#FFFFFF` / `#09090B`) dengan *auto-reconnect* 3 detik, 100% offline (SVG QR lokal via ZXing, nol CDN eksternal).
+* Sembunyikan panel QR secara otomatis saat mode Offline (foto melebar 100%); di mode Manual/Starred, update layar eksternal hanya setelah foto disetujui/di-push.
+* Endpoint `/api/photo/{id}` wajib memvalidasi canonical path terhadap `allowedRoots` (`filesDir`, `cacheDir`) dan menolak `LOCAL_TRASH`/`REJECTED`.
 
 ### F. Quick Edit Non-Destructive (`.xmp`, `.cube` 3D LUT, Crop)
 * Proses edit & LUT GPU harus selalu non-destructive terhadap file JPG lokal sumber, dan tidak boleh memblokir *capture thread* USB maupun *Unreviewed Filmstrip*.

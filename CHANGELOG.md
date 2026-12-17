@@ -4,6 +4,23 @@ All notable changes to CamFlow (`frame-relay`) follow [Keep a Changelog](https:/
 
 ## [Unreleased]
 
+### Task 4 — External Display Engine (WebSocket + HDMI)
+- Added `core/display/` models & reactive broadcaster (`DisplayModels.kt`, `DisplayStateBroadcaster.kt`, `LocalNetworkAddressResolver.kt`) enforcing Offline Tether QR hiding, `AUTO_ALL` / `STARRED_ONLY` / `MANUAL_ONLY` sync rules, `LOCAL_TRASH`/`REJECTED` display clearing, and `photoVersion` cache-busting.
+- Added pure-JVM `DisplayJsonCodec.kt` (RFC 8259 JSON encoder + `StrictJsonObjectValidator` + ZXing `#FFFFFF`/`#09090B` SVG QR) and offline pro-camera 16:9 `ExternalDisplayHtml.kt` (65% dark stage / 35% `#FFFFFF` QR panel, `.is-offline` 100% photo collapse, 3s auto-reconnect, zero external CDNs).
+- Added Ktor CIO `LocalDisplayServer.kt` (`GET /`, `/health`, `/api/state`, `/api/photo/{id}` with canonical `allowedRoots` confinement + `thumbPath` fallback, `/api/qr/{id}` SVG, `WS /ws` per-client `StateFlow` streaming) and `HdmiPresentationManager.kt` (`DisplayManager` + `WeakReference<Activity>` `Presentation` backup with EXIF orientation & safe bitmap lifecycle).
+- Wired `displayBroadcaster`, `localDisplayServer`, `hdmiPresentationManager`, and `FifoUploadCoordinator.onPhotoUploaded` hook in `CamFlowApp.kt`.
+- Added pure-JVM JUnit 5 + Ktor CIO + OkHttp suites (`DisplayStateBroadcasterTest.kt`: 10 tests, `LocalDisplayServerTest.kt`: 4 tests).
+
+### Code Review Notes (Task 4)
+- **CRITICAL (`HdmiPresentationManager.kt`, `DisplayModels.kt`):** Added `attachActivity()`/`detachActivity()` (`WeakReference<Activity>`) and passed live `Activity` as `Presentation` `outerContext` to prevent `WindowManager.BadTokenException` (was using `applicationContext.createDisplayContext()`), and surfaced errors via `HdmiDisplayState.lastError`.
+- **IMPORTANT (`DisplayJsonCodec.kt`):** Replaced brace-counting `isValidJsonObject` with recursive-descent `StrictJsonObjectValidator` (RFC 8259 keys/escapes/depth cap 64) so malformed `exifJson` falls back to `null` instead of corrupting WS JSON frames.
+- **IMPORTANT (`LocalDisplayServer.kt`):** Replaced shared `broadcastJob` with per-session `broadcaster.state.collect` child coroutines inside `webSocket("/ws")` to eliminate initial-snapshot out-of-order races and cross-client head-of-line blocking.
+- **IMPORTANT (`HdmiPresentationManager.kt`):** Serialized `start()`, `stop()`, `attachActivity()`, and `detachActivity()` onto `mainHandler`, added `ExifInterface` orientation rotation/flip in `CamFlowHdmiPresentation`, and switched to `collectLatest` to cancel superseded burst decodes.
+- **IMPORTANT (`DisplayStateBroadcaster.kt`, `DisplayModels.kt`, `DisplayJsonCodec.kt`):** Guarded `setOfflineMode()`/`applySettings()` against no-op `updatedAtMillis` bumps and versioned `imageUrl` with `photoVersion` so QR completion (`GENERATING` -> `READY`) never triggers full-JPG re-downloads.
+- **IMPORTANT (`LocalDisplayServer.kt`):** Rejected `UploadStatus.REJECTED` with `404` on `/api/photo/{id}`, added `localFullPath` -> `thumbPath` missing-file fallback, and unified path validation into `AuthorizedFileResult` with root-separator guard.
+- **MINOR (`ExternalDisplayHtml.kt`):** Added `if (ws !== socket) return;` guards on all 4 WebSocket handlers so stale sockets cannot race newer connections.
+- **Tests (`DisplayStateBroadcasterTest.kt`, `LocalDisplayServerTest.kt`):** Added regression tests for malformed `exifJson`, stable `photoVersion` on upload completion, no-op settings/offline idempotency, `FAILED -> ERROR`, multi-client WS isolation, `start()`/`stop()` restart idempotency, `REJECTED` 404, and `thumbPath` disk fallback.
+
 ### Task 3 — Google Drive OAuth & 3-Slot FIFO Resumable Upload (`82f010e`)
 - Added `okhttp-mockwebserver` test dependency (`gradle/libs.versions.toml`, `app/build.gradle.kts`), enabled `TetherForegroundService` (`foregroundServiceType="connectedDevice"`) in `AndroidManifest.xml`, and added targeted atomic upload-status queries in `PhotoDao.kt` (`markUploading`, `updateUploadProgress`, `markUploaded`, `markFailed`, `requeueFailedToPending`, `requeueAllFailedToPending`, `recoverStuckUploadingToPending`, `getFailedPhotos`).
 - Added `core/upload/` pure-JVM & OkHttp Drive layer (`DriveJsonCodec.kt`, `DriveAuthManager.kt`, `DriveApiClient.kt`, `ResumableUploader.kt`, `UploadBackoffPolicy.kt`): Credential Manager OAuth (`drive.file`), 1× Event Folder `anyone:reader` permission, 2 MiB `RandomAccessFile` chunked resumable upload with offset probe (`bytes */total`), MD5 verification, and typed HTTP error mapping (`401`, `403 storageQuotaExceeded`, `429`, `5xx`).

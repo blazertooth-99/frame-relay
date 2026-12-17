@@ -30,8 +30,16 @@ frame-relay/
         │   │   ├── values/strings.xml          # App name string resource
         │   │   └── xml/usb_device_filter.xml   # PTP class 6 + Sony/Canon/Nikon/Fujifilm USB VIDs
         │   └── java/com/camflow/
-        │       ├── CamFlowApp.kt               # Application entry holding Room DB, Settings, Storage & UploadCoordinator
+        │       ├── CamFlowApp.kt               # Application entry holding Room DB, Settings, Storage, Upload & Display
         │       └── core/
+        │           ├── display/
+        │           │   ├── DisplayModels.kt            # DisplaySyncMode, DisplayQrStatus, Frame/Server/HDMI StateFlow models
+        │           │   ├── DisplayJsonCodec.kt         # Pure-JVM RFC 8259 JSON codec, StrictJsonObjectValidator & ZXing SVG QR
+        │           │   ├── DisplayStateBroadcaster.kt  # Single StateFlow source of truth (Offline/Auto/Starred/Manual + photoVersion)
+        │           │   ├── LocalNetworkAddressResolver.kt # Pure-JVM LAN IPv4 address resolver (wlan/ap priority)
+        │           │   ├── ExternalDisplayHtml.kt      # Offline 16:9 HTML5/JS viewer (65% dark / 35% #FFFFFF QR, 3s reconnect)
+        │           │   ├── LocalDisplayServer.kt       # Ktor CIO WS server (:8080), canonical path guard & per-client StateFlow push
+        │           │   └── HdmiPresentationManager.kt  # DisplayManager + WeakReference<Activity> Presentation backup & EXIF rotation
         │           ├── theme/
         │           │   ├── ColorTokens.kt      # AppThemeMode, CamFlowColors (3 palettes + immutable #FFFFFF QR)
         │           │   ├── Typography.kt       # Inter UI + JetBrains Mono tabular numeral (`tnum`) styles
@@ -77,6 +85,9 @@ frame-relay/
             │   └── PtpEngineAndFilterTest.kt           # Verifies PTP codec, RAW filter, vendor profiles, MSC/PTP & 50+50 burst
             ├── imaging/
             │   └── ExportMathAndQrTest.kt              # Verifies EXIF date/JSON, resize math, 5-pos watermark rect, QR & MD5
+            ├── display/
+            │   ├── DisplayStateBroadcasterTest.kt      # Sync modes (AUTO/STARRED/MANUAL), Offline QR hide, malformed EXIF & SVG QR
+            │   └── LocalDisplayServerTest.kt           # Live Ktor CIO + OkHttp WS broadcast, multi-client, path traversal 403 & QR SVG
             ├── upload/
             │   ├── ResumableUploaderAndApiTest.kt      # MockWebServer tests: 1x folder perm, 3-chunk upload, F3 drop/resume, MD5, 401/403/429
             │   └── FifoUploadCoordinatorTest.kt        # Semaphore(3) FIFO, immediate slot release + backoff, 401 refresh, 403 quota lock, recovery

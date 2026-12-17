@@ -4,6 +4,9 @@ import android.app.Application
 import com.camflow.core.data.db.CamFlowDatabase
 import com.camflow.core.data.prefs.SettingsDataStore
 import com.camflow.core.data.storage.EventStorageManager
+import com.camflow.core.display.DisplayStateBroadcaster
+import com.camflow.core.display.HdmiPresentationManager
+import com.camflow.core.display.LocalDisplayServer
 import com.camflow.core.imaging.FastExportPipeline
 import com.camflow.core.imaging.WatermarkConfig
 import com.camflow.core.upload.DriveApiClient
@@ -56,6 +59,26 @@ class CamFlowApp : Application() {
         CoroutineScope(SupervisorJob() + Dispatchers.IO)
     }
 
+    val displayBroadcaster: DisplayStateBroadcaster by lazy {
+        DisplayStateBroadcaster()
+    }
+
+    val localDisplayServer: LocalDisplayServer by lazy {
+        LocalDisplayServer(
+            broadcaster = displayBroadcaster,
+            photoLookup = { photoId -> database.photoDao().getById(photoId) },
+            allowedRoots = listOf(filesDir, cacheDir),
+            scope = uploadScope,
+        )
+    }
+
+    val hdmiPresentationManager: HdmiPresentationManager by lazy {
+        HdmiPresentationManager(
+            context = this,
+            broadcaster = displayBroadcaster,
+        )
+    }
+
     val uploadCoordinator: FifoUploadCoordinator by lazy {
         FifoUploadCoordinator(
             photoDao = database.photoDao(),
@@ -84,6 +107,9 @@ class CamFlowApp : Application() {
             },
             onScheduleWorkFallback = {
                 RetryUploadWorker.enqueue(this)
+            },
+            onPhotoUploaded = { photo ->
+                displayBroadcaster.onPhotoUploaded(photo)
             },
             deleteTempExportFile = { file ->
                 runCatching {

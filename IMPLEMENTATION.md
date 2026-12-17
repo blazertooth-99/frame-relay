@@ -82,3 +82,28 @@ PENDING (createdAtMillis ASC)
 ```
 - `TetherForegroundService`: declared `android:foregroundServiceType="connectedDevice"` (NEVER `dataSync`), started via `ServiceCompat.startForeground(..., FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)`, channel `"camflow_tether_channel"`, live text `"CamFlow Tether · X uploading · Y pending"`. On USB unplug, stops foreground and enqueues `RetryUploadWorker` if pending/failed/uploading > 0.
 - `RetryUploadWorker` (`CoroutineWorker`): unique work `"camflow_retry_uploads"`, `ExistingWorkPolicy.KEEP`, `NetworkType.CONNECTED`, recovers stuck `UPLOADING` rows, requeues `FAILED`, drains pool.
+
+## Task 4: External Display Engine (WebSocket + HDMI)
+
+### 4.1 Reactive State & Sync Policy (`DisplayModels`, `DisplayStateBroadcaster`)
+- Single source of truth `StateFlow<DisplayFrameState>` observed by both `LocalDisplayServer` (WebSocket) and `HdmiPresentationManager` (HDMI).
+- `DisplaySyncMode`: `AUTO_ALL` (mapped from `UploadMode.AUTO_SOOC` / `AUTO_PRESET`), `STARRED_ONLY`, `MANUAL_ONLY` (mapped from `UploadMode.MANUAL_QUICK_EDIT`).
+  - `AUTO_ALL`: `onPhotoCaptured` immediately pushes local preview (`qrStatus = GENERATING`), then `onPhotoUploaded` updates in-place to `qrStatus = READY` without bumping `photoVersion` (prevents re-downloading full JPG over hotspot).
+  - `STARRED_ONLY`: auto-pushes only when `photo.isStarred == true` or explicit `pushPhotoToDisplay()`.
+  - `MANUAL_ONLY`: never auto-pushes on capture; updates only on explicit `pushPhotoToDisplay()` / `onPhotoApprovedForUpload()`.
+  - **Offline Tether Mode (`offlineTetherMode = true`):** Immediately sets `showQrPanel = false`, `qrStatus = HIDDEN_OFFLINE` while photo remains visible full-width.
+  - Trashing (`LOCAL_TRASH`) or rejecting (`REJECTED`) the currently displayed photo clears display back to `IDLE`.
+
+### 4.2 Ktor Embedded WebSocket Server & Offline Viewer (`LocalDisplayServer`, `DisplayJsonCodec`, `ExternalDisplayHtml`)
+- Ktor `3.0.1` `CIO` server (`http://<device-ip>:8080`, supports `port = 0` in tests via `resolvedConnectors()`), exposing `StateFlow<DisplayServerState>` (`isRunning`, `hostAddress`, `port`, `url`, `connectedClients`, `lastError`).
+- Routes:
+  - `GET /`: Offline 16:9 HTML5/JS pro-camera viewer (`#18181B`/`#0F172A` 65% photo stage + `#FFFFFF`/`#09090B` 35% QR panel, `.is-offline` collapse to 100% photo, `JetBrains Mono` `tabular-nums` filename/EXIF bar, zero external CDNs, `RECONNECT_DELAY_MS = 3000` with timer & stale-socket guards).
+  - `GET /health` & `GET /api/state`: Server health + current `DisplayFrameState` JSON.
+  - `GET /api/photo/{id}`: Disk streaming via `call.respondFile` (zero SQLite BLOBs) with canonical-path confinement to `allowedRoots` (`filesDir`, `cacheDir` -> `403` on escape), `404` on `LOCAL_TRASH`/`REJECTED`, and `localFullPath` -> `thumbPath` fallback.
+  - `GET /api/qr/{id}`: Pure-JVM ZXing SVG QR (`#FFFFFF` bg / `#09090B` fg, `shape-rendering="crispEdges"`) served only when online + `UPLOADED` + non-blank `driveFileUrl` (`404` otherwise).
+  - `WS /ws`: Per-client child coroutine collecting `broadcaster.state` (guarantees initial snapshot + monotonic updates with zero cross-client head-of-line blocking).
+- `DisplayJsonCodec`: Pure-JVM RFC 8259 JSON encoder with `StrictJsonObjectValidator` (prevents malformed `exifJson` from breaking WebSocket frames).
+
+### 4.3 Wired HDMI Backup (`HdmiPresentationManager`)
+- Uses `DisplayManager` (`DISPLAY_CATEGORY_PRESENTATION`) + `WeakReference<Activity>` (`attachActivity`/`detachActivity`) so `CamFlowHdmiPresentation` holds a valid Activity window token without leaking Activities.
+- Main-thread-serialized lifecycle (`runOnMainThread`), `collectLatest` frame updates, IO-dispatched bounded `BitmapFactory` decode with `ExifInterface` orientation rotation/flip, `#FFFFFF` QR via `QrGenerator.generateBitmap`, and bitmap recycling + scope cancellation in `onStop()`.
