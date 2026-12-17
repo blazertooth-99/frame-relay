@@ -4,7 +4,7 @@ All notable changes to CamFlow (`frame-relay`) follow [Keep a Changelog](https:/
 
 ## [Unreleased]
 
-### Task 4 — External Display Engine (WebSocket + HDMI)
+### Task 4 — External Display Engine (WebSocket + HDMI) (`c555d86`)
 - Added `core/display/` models & reactive broadcaster (`DisplayModels.kt`, `DisplayStateBroadcaster.kt`, `LocalNetworkAddressResolver.kt`) enforcing Offline Tether QR hiding, `AUTO_ALL` / `STARRED_ONLY` / `MANUAL_ONLY` sync rules, `LOCAL_TRASH`/`REJECTED` display clearing, and `photoVersion` cache-busting.
 - Added pure-JVM `DisplayJsonCodec.kt` (RFC 8259 JSON encoder + `StrictJsonObjectValidator` + ZXing `#FFFFFF`/`#09090B` SVG QR) and offline pro-camera 16:9 `ExternalDisplayHtml.kt` (65% dark stage / 35% `#FFFFFF` QR panel, `.is-offline` 100% photo collapse, 3s auto-reconnect, zero external CDNs).
 - Added Ktor CIO `LocalDisplayServer.kt` (`GET /`, `/health`, `/api/state`, `/api/photo/{id}` with canonical `allowedRoots` confinement + `thumbPath` fallback, `/api/qr/{id}` SVG, `WS /ws` per-client `StateFlow` streaming) and `HdmiPresentationManager.kt` (`DisplayManager` + `WeakReference<Activity>` `Presentation` backup with EXIF orientation & safe bitmap lifecycle).
