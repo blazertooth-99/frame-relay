@@ -4,7 +4,7 @@ All notable changes to CamFlow (`frame-relay`) follow [Keep a Changelog](https:/
 
 ## [Unreleased]
 
-### Task 1 — Context Bootstrap, Scaffold, 3-Theme & Room DB (WAL)
+### Task 1 — Context Bootstrap, Scaffold, 3-Theme & Room DB (WAL) (`0a3b072`)
 - Added permanent project context and trackers (`AGENTS.md`, `ARCHITECTURE.md`, `IMPLEMENTATION.md`, `CHANGELOG.md`, `docs/PROGRESS.md`, `docs/STRUCTURE.md`, `docs/TEST_TRACKER.md`).
 - Scaffolded Android Gradle project (`Kotlin 2.0.21`, `AGP 8.7.2`, `minSdk 26`, `targetSdk 35`, KSP + Room schema export) with `.gitignore` and `.github/workflows/android-ci.yml`.
 - Configured `AndroidManifest.xml` (`FOREGROUND_SERVICE_CONNECTED_DEVICE`, no `dataSync`) and `usb_device_filter.xml` (PTP class 6 + Sony/Canon/Nikon/Fujifilm VIDs).
